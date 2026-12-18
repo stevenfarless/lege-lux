@@ -205,7 +205,19 @@ test.describe('Perspectives sheet', () => {
             '[data-persp-expand="conditional-immortality/matthew-25-31-46"]'
         );
         await expect(card).toContainText('The sheep and the goats');
-        await expect(page.locator('.persp-body')).toContainText('All topics');
+        // All topics is collapsed by default in the verse view.
+        const allTopics = page.locator('[data-persp-all-topics]');
+        await expect(allTopics).toContainText('All topics');
+        await expect(allTopics).toHaveAttribute('aria-expanded', 'false');
+        await expect(
+            page.locator('[data-persp-all-topics-body] [data-persp-topic]').first()
+        ).toBeHidden();
+        await allTopics.click();
+        await expect(allTopics).toHaveAttribute('aria-expanded', 'true');
+        await expect(
+            page.locator('[data-persp-all-topics-body] [data-persp-topic]').first()
+        ).toBeVisible();
+        await allTopics.click();
         await card.click();
         await expect(card).toHaveAttribute('aria-expanded', 'true');
         await expect(page.locator('.persp-card-body')).toContainText('Conditional immortality');
