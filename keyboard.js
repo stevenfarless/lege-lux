@@ -68,11 +68,18 @@ export function handleKeyboardShortcuts(app, e) {
     // control (e.g. Study button, tabs, chips) must never trigger
     // reading shortcuts.
     const target = e.target;
-    if (
-        target instanceof Element &&
-        target.closest('input, textarea, select, [contenteditable], button, a[href], [role="tab"]')
-    ) {
-        return;
+    if (target instanceof Element) {
+        if (target.closest('input, textarea, select, [contenteditable]')) {
+            return;
+        }
+        // Enter/Space activate a focused control natively; other
+        // shortcuts still work after clicking a button.
+        if (
+            (e.key === 'Enter' || e.key === ' ') &&
+            target.closest('button, a[href], [role="tab"]')
+        ) {
+            return;
+        }
     }
 
     // Navigation and reading shortcuts — only when no modal/search is open
