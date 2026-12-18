@@ -1,0 +1,368 @@
+/* Study sheet: fullscreen notes opened from the verse-tools toolbox.
+   Gold-tinted accents match the tray tokens in interactions.css so
+   every theme and light mode carries through; surfaces and text use
+   the theme variables. */
+
+.verse-tools-actions--top {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+}
+
+.verse-tool-btn--study {
+    width: auto;
+    min-width: 44px;
+    padding: 0 14px;
+}
+
+.verse-tool-btn--active {
+    background: rgba(255, 215, 0, 0.22);
+    border-color: rgba(255, 215, 0, 0.65);
+}
+
+body.light-mode .verse-tool-btn--active {
+    background: rgba(255, 140, 0, 0.22);
+    border-color: rgba(255, 140, 0, 0.65);
+}
+
+body.study-scroll-lock {
+    overflow: hidden;
+}
+
+.study-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: flex;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+.study-overlay[hidden] {
+    display: none;
+}
+
+.study-overlay--open {
+    opacity: 1;
+}
+
+.study-sheet {
+    display: flex;
+    flex-direction: column;
+    width: min(880px, 100vw);
+    height: 100dvh;
+    box-sizing: border-box;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px))
+        calc(10px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
+    background: var(--bg-base);
+    color: var(--text-body);
+    text-align: left;
+    transform: translateY(14px);
+    transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.study-overlay--open .study-sheet {
+    transform: translateY(0);
+}
+
+@media (min-width: 920px) {
+    .study-sheet {
+        border-inline: 1px solid var(--border-neutral);
+        box-shadow: var(--shadow-lg);
+    }
+}
+
+.study-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.study-eyebrow {
+    margin: 0 0 2px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.study-title {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.15;
+    color: var(--text-heading);
+}
+
+.study-verse-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 8px 0 0;
+    font-size: 1rem;
+    line-height: 1.5;
+    font-style: italic;
+    opacity: 0.85;
+}
+
+.study-verse-text[hidden] {
+    display: none;
+}
+
+.study-header-actions {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+.study-nav,
+.study-close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(255, 215, 0, 0.3);
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+body.light-mode .study-nav,
+body.light-mode .study-close {
+    border-color: rgba(255, 140, 0, 0.4);
+}
+
+.study-nav:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.study-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 215, 0, 0.18);
+    border-radius: 999px;
+}
+
+body.light-mode .study-tabs {
+    border-color: rgba(255, 140, 0, 0.25);
+}
+
+.study-tab {
+    flex: 1;
+    padding: 9px 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.study-tab[aria-selected='true'] {
+    background: rgba(255, 215, 0, 0.18);
+}
+
+body.light-mode .study-tab[aria-selected='true'] {
+    background: rgba(255, 140, 0, 0.18);
+}
+
+/* Author display rules beat the UA [hidden] rule, so every flex
+   container here needs its hidden state spelled out. */
+.study-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.study-chips[hidden],
+.study-glossary-search[hidden] {
+    display: none;
+}
+
+.study-chip {
+    padding: 7px 13px;
+    border: 1px solid rgba(255, 215, 0, 0.45);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.study-chip--active {
+    background: rgba(255, 215, 0, 0.2);
+    border-color: rgba(255, 215, 0, 0.55);
+}
+
+body.light-mode .study-chip {
+    border-color: rgba(255, 140, 0, 0.55);
+}
+
+body.light-mode .study-chip--active {
+    background: rgba(255, 140, 0, 0.2);
+    border-color: rgba(255, 140, 0, 0.6);
+}
+
+.study-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 4px 24px 0;
+    font-size: 1.05rem;
+    line-height: 1.65;
+}
+
+@media (min-width: 720px) {
+    .study-body {
+        padding-inline: 8%;
+    }
+}
+
+.study-body p {
+    margin: 0 0 0.8em;
+    text-indent: 0;
+}
+
+.study-body ul,
+.study-body ol {
+    margin: 0 0 0.8em;
+    padding-left: 1.4em;
+}
+
+.study-body li {
+    margin-bottom: 0.4em;
+}
+
+.study-field {
+    margin-bottom: 20px;
+}
+
+.study-field-label {
+    margin: 0 0 5px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.75;
+}
+
+.study-field-hint {
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+}
+
+.study-devotional-title {
+    margin: 0 0 10px;
+    font-size: 1.25rem;
+    color: var(--text-heading);
+}
+
+.study-glossary-entry {
+    margin-bottom: 20px;
+}
+
+.study-glossary-refs {
+    font-size: 0.9rem;
+    opacity: 0.75;
+}
+
+.study-glossary-search input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 215, 0, 0.25);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 16px;
+}
+
+body.light-mode .study-glossary-search input {
+    border-color: rgba(255, 140, 0, 0.35);
+}
+
+.study-empty {
+    opacity: 0.75;
+}
+
+.study-retry {
+    padding: 9px 18px;
+    border: 1px solid rgba(255, 215, 0, 0.4);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+body.light-mode .study-retry {
+    border-color: rgba(255, 140, 0, 0.5);
+}
+
+.study-footer {
+    flex: none;
+}
+
+.study-attribution {
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 215, 0, 0.12);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    opacity: 0.75;
+}
+
+body.light-mode .study-attribution {
+    border-top-color: rgba(255, 140, 0, 0.18);
+}
+
+.study-attribution a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.study-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .study-overlay,
+    .study-sheet {
+        transition: none;
+    }
+
+    .study-sheet {
+        transform: none;
+    }
+}
