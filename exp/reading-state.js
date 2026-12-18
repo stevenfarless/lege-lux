@@ -1,8 +1,6 @@
 // reading-state.js
 // Responsibility: navigation, verse selection, highlight, reading position.
 
-import { toggleStudyPanel } from "./study.js";
-
 export function initializeState() {
   return {
     currentBook: "Genesis",
@@ -116,7 +114,6 @@ export function applyVerseGlow(app) {
   tray.innerHTML = `
     <div class="verse-tools-actions verse-tools-actions--top">
         <button class="verse-tool-btn verse-tool-btn--square has-tooltip" type="button" aria-label="References" title="References" data-tooltip="References"><span class="verse-tool-letter">R</span></button>
-        <button class="verse-tool-btn verse-tool-btn--square verse-tool-btn--study has-tooltip" type="button" aria-label="Study" title="Study" data-tooltip="Study" data-verse-tool="study" aria-expanded="false"><span class="verse-tool-letter">Study</span></button>
     </div>
     <div class="verse-tools-actions">
         <button class="verse-tool-btn has-tooltip" type="button" aria-label="Highlight" title="Highlight" data-tooltip="Highlight"><span class="verse-tool-letter">H</span></button>
@@ -149,13 +146,6 @@ export function applyVerseGlow(app) {
   trigger.addEventListener("click", () =>
     toggleVerseTray(wrapper, trigger, tray),
   );
-
-  const studyButton = tray.querySelector('[data-verse-tool="study"]');
-  studyButton?.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    toggleStudyPanel(app, tray, studyButton);
-  });
 
   app.updateBookmarkToolState?.();
 }
