@@ -3,6 +3,7 @@
 // field preferences, and note rendering.
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
     studyBookSlug,
     studyChapterUrl,
@@ -11,6 +12,8 @@ import {
     renderVerseNotes,
     renderChapterDevotional,
     renderGlossary,
+    studyReferenceLabel,
+    renderStudyError,
 } from '../../study.js';
 
 describe('studyBookSlug', () => {
@@ -121,22 +124,79 @@ describe('renderGlossary', () => {
     });
 });
 
-describe("review regressions", () => {
-  it("keeps a saved empty field list empty", () => {
-    const storage = {
-      getItem: () => "[]",
-      setItem: () => {},
-    };
-    expect(loadStudyFieldPrefs(storage)).toEqual([]);
-  });
-
-  it("renders list-valued reflection questions as separate paragraphs", () => {
-    const html = renderChapterDevotional({
-      devotional_title: "T",
-      reflection_questions: ["One?", "Two?"],
+describe('review regressions', () => {
+    it('keeps a saved empty field list empty', () => {
+        const storage = {
+            getItem: () => '[]',
+            setItem: () => {},
+        };
+        expect(loadStudyFieldPrefs(storage)).toEqual([]);
     });
-    expect(html).toContain("<p>One?</p>");
-    expect(html).toContain("<p>Two?</p>");
-    expect(html).not.toContain("One?,Two?");
-  });
+
+    it('renders list-valued reflection questions as separate paragraphs', () => {
+        const html = renderChapterDevotional({
+            devotional_title: 'T',
+            reflection_questions: ['One?', 'Two?'],
+        });
+        expect(html).toContain('<p>One?</p>');
+        expect(html).toContain('<p>Two?</p>');
+        expect(html).not.toContain('One?,Two?');
+    });
+});
+
+describe('studyReferenceLabel', () => {
+    it('labels verse, chapter, and glossary tabs', () => {
+        expect(studyReferenceLabel('Genesis', 1, 1, 'verse')).toBe('Genesis 1:1');
+        expect(studyReferenceLabel('Genesis', 1, 1, 'chapter')).toBe('Genesis 1');
+        expect(studyReferenceLabel('Genesis', 1, 1, 'glossary')).toBe('Glossary');
+        expect(studyReferenceLabel(null, null, null, 'verse')).toBe('Study');
+    });
+});
+
+describe('renderStudyError', () => {
+    it('distinguishes a missing passage from a load failure and offers retry', () => {
+        const notFound = renderStudyError({ studyNotFound: true }, 'verse');
+        expect(notFound).toContain('No study notes for this passage.');
+        expect(notFound).toContain('data-study-retry');
+        const glossary = renderStudyError({ studyNotFound: true }, 'glossary');
+        expect(glossary).toContain('glossary');
+        expect(glossary).not.toContain('this passage');
+        const offline = renderStudyError(new Error('offline'), 'verse');
+        expect(offline).toContain('Check your connection');
+        expect(offline).toContain('data-study-retry');
+    });
+});
+
+describe('study sheet CSS regressions', () => {
+    const studyCss = readFileSync(new URL('../../css/study.css', import.meta.url), 'utf8');
+    const interactionsCss = readFileSync(
+        new URL('../../css/interactions.css', import.meta.url),
+        'utf8'
+    );
+
+    it('hides field chips and glossary search when hidden is set', () => {
+        // .study-chips is display:flex, which beats the UA [hidden]
+        // rule; without this the chips showed on every tab.
+        expect(studyCss).toMatch(/\.study-chips\[hidden\]/);
+        expect(studyCss).toMatch(/\.study-glossary-search\[hidden\]/);
+    });
+
+    it('keeps a closed verse tray from blocking taps', () => {
+        expect(interactionsCss).toMatch(/\.verse-tools-tray \{[^}]*pointer-events: none;/);
+        expect(interactionsCss).toMatch(/\.verse-tools-tray--open \{[^}]*pointer-events: auto;/);
+    });
+});
+
+describe('list rendering in notes', () => {
+    it('renders markdown-style list lines as lists, markers stripped', () => {
+        const html = renderChapterDevotional({
+            devotional_title: 'T',
+            reflection_questions: ['- First?', '- Second?'],
+            life_application: 'Do this:\n1. Read it.\n2. Pray it.',
+        });
+        expect(html).toContain('<ul><li>First?</li></ul>');
+        expect(html).toContain('<ol><li>Read it.</li><li>Pray it.</li></ol>');
+        expect(html).not.toContain('- First?');
+        expect(html).not.toContain('1. Read it.');
+    });
 });

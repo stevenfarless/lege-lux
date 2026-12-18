@@ -1,5 +1,6 @@
 // study.js
-// Root to Fruit devotional study notes, shown in the verse-tools toolbox.
+// Root to Fruit devotional study notes, opened from the verse-tools
+// toolbox into a fullscreen study sheet.
 //
 // Data is generated at deploy time by scripts/build-study-data.py into
 // study/root-to-fruit/<book-slug>/<chapter>.json (plus glossary.json), so
@@ -110,8 +111,40 @@ function paragraphs(text) {
         .split(/\n{2,}/)
         .map((part) => part.trim())
         .filter(Boolean)
-        .map((part) => `<p>${escapeHtml(part).replace(/\n/g, '<br>')}</p>`)
+        .map(renderBlock)
         .join('');
+}
+
+// Dataset fields carry markdown-style list lines ("- item", "1. item");
+// render them as lists instead of showing the markers literally.
+function renderBlock(block) {
+    const lines = block
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    const html = [];
+    let list = null;
+    const flushList = () => {
+        if (list) html.push(`<${list.tag}>${list.items.join('')}</${list.tag}>`);
+        list = null;
+    };
+    for (const line of lines) {
+        const bullet = line.match(/^[-\u2022]\s+(.*)$/);
+        const numbered = line.match(/^\d+[.)]\s+(.*)$/);
+        if (bullet || numbered) {
+            const tag = bullet ? 'ul' : 'ol';
+            if (list?.tag !== tag) {
+                flushList();
+                list = { tag, items: [] };
+            }
+            list.items.push(`<li>${escapeHtml((bullet || numbered)[1])}</li>`);
+        } else {
+            flushList();
+            html.push(`<p>${escapeHtml(line)}</p>`);
+        }
+    }
+    flushList();
+    return html.join('');
 }
 
 export function renderVerseNotes(note, enabledFields) {
@@ -195,74 +228,198 @@ const ATTRIBUTION_HTML = `
     Split into per-chapter files for loading; note text unchanged.
   </p>`;
 
-function panelHtml() {
+/** Heading for the study sheet, per tab. */
+export function studyReferenceLabel(book, chapter, verse, tab) {
+    if (tab === 'glossary') return 'Glossary';
+    if (!book || !chapter) return 'Study';
+    if (tab === 'chapter' || verse == null || verse === '') return `${book} ${chapter}`;
+    return `${book} ${chapter}:${verse}`;
+}
+
+export function renderStudyError(error, tab) {
+    const message = error?.studyNotFound
+        ? tab === 'glossary'
+            ? 'The glossary could not be found.'
+            : 'No study notes for this passage.'
+        : 'Study notes could not be loaded. Check your connection and try again.';
+    return `<p class="study-empty">${message}</p>
+      <button type="button" class="study-retry" data-study-retry>Try again</button>`;
+}
+
+function overlayHtml() {
     const chips = STUDY_FIELDS.map(
         (field) => `
       <button type="button" class="study-chip" data-study-field="${field.key}"
         aria-pressed="false">${escapeHtml(field.label)}</button>`
     ).join('');
     return `
-    <div class="study-panel" data-study-panel hidden>
+  <div class="study-overlay" data-study-overlay hidden>
+    <div class="study-sheet" id="studySheet" role="dialog" aria-modal="true"
+      aria-labelledby="studyTitle" data-study-sheet>
+      <header class="study-header">
+        <div class="study-heading">
+          <p class="study-eyebrow">Study notes</p>
+          <h2 class="study-title" id="studyTitle" data-study-title>Study</h2>
+          <p class="study-verse-text" data-study-verse-text hidden></p>
+        </div>
+        <div class="study-header-actions">
+          <button type="button" class="study-nav" data-study-prev
+            aria-label="Previous verse">&lsaquo;</button>
+          <button type="button" class="study-nav" data-study-next
+            aria-label="Next verse">&rsaquo;</button>
+          <button type="button" class="study-close" data-study-close
+            aria-label="Close study">&times;</button>
+        </div>
+      </header>
       <div class="study-tabs" role="tablist" aria-label="Study">
-        <button type="button" class="study-tab" role="tab" data-study-tab="verse"
-          aria-selected="true">Verse</button>
-        <button type="button" class="study-tab" role="tab" data-study-tab="chapter"
-          aria-selected="false">Chapter</button>
-        <button type="button" class="study-tab" role="tab" data-study-tab="glossary"
-          aria-selected="false">Glossary</button>
+        <button type="button" class="study-tab" role="tab" id="studyTabVerse"
+          data-study-tab="verse" aria-selected="true" aria-controls="studyBody">Verse</button>
+        <button type="button" class="study-tab" role="tab" id="studyTabChapter"
+          data-study-tab="chapter" aria-selected="false" aria-controls="studyBody"
+          tabindex="-1">Chapter</button>
+        <button type="button" class="study-tab" role="tab" id="studyTabGlossary"
+          data-study-tab="glossary" aria-selected="false" aria-controls="studyBody"
+          tabindex="-1">Glossary</button>
       </div>
       <div class="study-chips" data-study-chips role="group" aria-label="Note fields">${chips}</div>
       <label class="study-glossary-search" data-study-glossary-search hidden>
         <span class="study-visually-hidden">Search glossary</span>
         <input type="search" data-study-glossary-input placeholder="Search glossary" />
       </label>
-      <div class="study-body" data-study-body aria-live="polite"></div>
-      ${ATTRIBUTION_HTML}
-    </div>`;
+      <div class="study-body" id="studyBody" role="tabpanel" aria-labelledby="studyTabVerse"
+        data-study-body aria-live="polite"></div>
+      <footer class="study-footer">${ATTRIBUTION_HTML}</footer>
+    </div>
+  </div>`;
+}
+
+// One fullscreen study sheet at a time. It lives on <body>, outside the
+// verse tray, so tray sizing can never clip or overlap it.
+let openState = null;
+
+function ensureOverlay() {
+    let overlay = document.querySelector('[data-study-overlay]');
+    if (!overlay) {
+        const holder = document.createElement('div');
+        holder.innerHTML = overlayHtml();
+        overlay = holder.firstElementChild;
+        document.body.appendChild(overlay);
+        wireOverlay(overlay);
+    }
+    return overlay;
 }
 
 /**
- * Toggle the study section inside an open verse-tools tray.
- * Returns a promise resolving when the panel content has rendered.
+ * Open or close the fullscreen study sheet for the selected verse.
+ * Returns a promise resolving when the sheet content has rendered.
  */
 export async function toggleStudyPanel(app, tray, button) {
-    if (!tray) return;
-    let panel = tray.querySelector('[data-study-panel]');
-    if (!panel) {
-        const holder = document.createElement('div');
-        holder.innerHTML = panelHtml();
-        panel = holder.firstElementChild;
-        tray.appendChild(panel);
-        wirePanel(app, tray, panel);
+    if (openState) {
+        closeStudyPanel();
+        return;
     }
+    const overlay = ensureOverlay();
+    const verseEl = tray?.closest('[data-verse-glow]')?.querySelector('.verse');
+    openState = {
+        app,
+        button,
+        overlay,
+        verseText: verseEl?.textContent?.replace(/^\s*\d+\s*/, '').trim() || '',
+        maxVerse: null,
+        verseChanged: false,
+    };
+    overlay.dataset.studyActiveTab = 'verse';
+    const search = overlay.querySelector('[data-study-glossary-input]');
+    if (search) search.value = '';
+    overlay.hidden = false;
+    document.body.classList.add('study-scroll-lock');
+    // Force a frame so the entrance transition runs from the closed state.
+    requestAnimationFrame(() => overlay.classList.add('study-overlay--open'));
+    button?.setAttribute('aria-expanded', 'true');
+    button?.classList.add('verse-tool-btn--active');
+    overlay.querySelector('[data-study-close]')?.focus();
+    await renderPanel();
+}
 
-    const opening = panel.hidden;
-    if (opening) {
-        panel.hidden = false;
-        // Force a frame so the expansion transition runs from the closed state.
-        requestAnimationFrame(() => panel.classList.add('study-panel--open'));
-        tray.classList.add('verse-tools-tray--study');
-        button?.setAttribute('aria-expanded', 'true');
-        button?.classList.add('verse-tool-btn--active');
-        await renderPanel(app, panel);
-    } else {
-        panel.classList.remove('study-panel--open');
-        tray.classList.remove('verse-tools-tray--study');
-        button?.setAttribute('aria-expanded', 'false');
-        button?.classList.remove('verse-tool-btn--active');
-        panel.hidden = true;
+export function isStudyPanelOpen() {
+    return openState !== null;
+}
+
+export function closeStudyPanel() {
+    if (!openState) return;
+    const { app, overlay, button, verseChanged } = openState;
+    openState = null;
+    renderSequence += 1;
+    overlay.classList.remove('study-overlay--open');
+    overlay.hidden = true;
+    document.body.classList.remove('study-scroll-lock');
+    button?.setAttribute('aria-expanded', 'false');
+    button?.classList.remove('verse-tool-btn--active');
+    if (verseChanged && app.state.selectedVerse != null) {
+        // The verse moved inside the sheet; re-anchor the reading view
+        // on it with the tray open, as it was when Study was pressed.
+        app.scrollToVerse(app.state.selectedVerse);
+        app.toggleVerseTray?.();
+        app.passageText?.querySelector('[data-verse-tool="study"]')?.focus();
+    } else if (button?.isConnected) {
+        button.focus();
     }
 }
 
-function wirePanel(app, tray, panel) {
-    panel.addEventListener('click', async (event) => {
-        const tab = event.target.closest('[data-study-tab]');
+function stepVerse(delta) {
+    if (!openState) return;
+    const { app, overlay, maxVerse } = openState;
+    const verse = Number(app.state.selectedVerse);
+    if (!Number.isInteger(verse) || !maxVerse) return;
+    const next = verse + delta;
+    if (next < 1 || next > maxVerse) return;
+    app.state.selectedVerse = next;
+    if (app.currentVerseSpan) app.currentVerseSpan.textContent = `${next}`;
+    const verseEl = app.passageText?.querySelector(`#v${app.state.currentChapter}-${next}`);
+    openState.verseText = verseEl?.textContent?.replace(/^\s*\d+\s*/, '').trim() || '';
+    openState.verseChanged = true;
+    overlay.dataset.studyActiveTab = 'verse';
+    selectTab(overlay, overlay.querySelector('.study-tab[data-study-tab="verse"]'));
+    renderPanel();
+}
+
+function selectTab(overlay, tab, { focus = false } = {}) {
+    overlay.dataset.studyActiveTab = tab.dataset.studyTab;
+    overlay.querySelectorAll('.study-tab').forEach((el) => {
+        const selected = el === tab;
+        el.setAttribute('aria-selected', String(selected));
+        el.tabIndex = selected ? 0 : -1;
+    });
+    overlay.querySelector('[data-study-body]')?.setAttribute('aria-labelledby', tab.id);
+    if (focus) tab.focus();
+}
+
+function wireOverlay(overlay) {
+    overlay.addEventListener('click', async (event) => {
+        if (event.target === overlay) {
+            closeStudyPanel();
+            return;
+        }
+        if (event.target.closest('[data-study-close]')) {
+            closeStudyPanel();
+            return;
+        }
+        if (event.target.closest('[data-study-prev]')) {
+            stepVerse(-1);
+            return;
+        }
+        if (event.target.closest('[data-study-next]')) {
+            stepVerse(1);
+            return;
+        }
+        if (event.target.closest('[data-study-retry]')) {
+            await renderPanel({ forceLoading: true });
+            return;
+        }
+        const tab = event.target.closest('.study-tab');
         if (tab) {
-            panel.dataset.studyTab = tab.dataset.studyTab;
-            panel
-                .querySelectorAll('[data-study-tab]')
-                .forEach((el) => el.setAttribute('aria-selected', String(el === tab)));
-            await renderPanel(app, panel);
+            selectTab(overlay, tab);
+            await renderPanel();
             return;
         }
         const chip = event.target.closest('[data-study-field]');
@@ -273,62 +430,137 @@ function wirePanel(app, tray, panel) {
                 ? fields.filter((field) => field !== key)
                 : [...fields, key];
             saveStudyFieldPrefs(window.localStorage, next);
-            await renderPanel(app, panel);
+            await renderPanel();
         }
     });
 
-    panel
+    overlay
         .querySelector('[data-study-glossary-input]')
-        ?.addEventListener('input', () => renderPanel(app, panel));
+        ?.addEventListener('input', () => renderPanel());
 
-    // Keep toolbox gestures (outside-tap close, swipe) from treating study
-    // scrolling and text selection as reading gestures.
-    panel.addEventListener('pointerdown', (event) => event.stopPropagation());
-    void tray;
+    overlay.addEventListener('keydown', (event) => {
+        // The sheet is modal: reading shortcuts (including Escape
+        // clearing the verse selection) must not fire behind it.
+        event.stopPropagation();
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeStudyPanel();
+            return;
+        }
+        if (event.key === 'Tab') {
+            trapTabKey(overlay, event);
+            return;
+        }
+        const tab = event.target.closest?.('.study-tab');
+        if (tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+            event.preventDefault();
+            const tabs = [...overlay.querySelectorAll('.study-tab')];
+            const index = tabs.indexOf(tab);
+            const next =
+                event.key === 'Home'
+                    ? tabs[0]
+                    : event.key === 'End'
+                      ? tabs[tabs.length - 1]
+                      : tabs[
+                            (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) %
+                                tabs.length
+                        ];
+            selectTab(overlay, next, { focus: true });
+            renderPanel();
+        }
+    });
+}
+
+function trapTabKey(overlay, event) {
+    const focusable = [
+        ...overlay.querySelectorAll(
+            'button:not([disabled]), input, a[href], [tabindex]:not([tabindex="-1"])'
+        ),
+    ].filter((el) => !el.hidden && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+function updateNavButtons(overlay, app, maxVerse) {
+    const verse = Number(app.state.selectedVerse);
+    const prev = overlay.querySelector('[data-study-prev]');
+    const next = overlay.querySelector('[data-study-next]');
+    if (prev) prev.disabled = !maxVerse || !(verse > 1);
+    if (next) next.disabled = !maxVerse || !(verse < maxVerse);
 }
 
 let renderSequence = 0;
 
-async function renderPanel(app, panel) {
-  const sequence = ++renderSequence;
-    const body = panel.querySelector('[data-study-body]');
-    const chips = panel.querySelector('[data-study-chips]');
-    const glossarySearch = panel.querySelector('[data-study-glossary-search]');
-    const tab = panel.dataset.studyTab || 'verse';
+async function renderPanel({ forceLoading = false } = {}) {
+    if (!openState) return;
+    const { app, overlay, verseText } = openState;
+    const sequence = ++renderSequence;
+    const body = overlay.querySelector('[data-study-body]');
+    const chips = overlay.querySelector('[data-study-chips]');
+    const glossarySearch = overlay.querySelector('[data-study-glossary-search]');
+    const tab = overlay.dataset.studyActiveTab || 'verse';
     const fields = loadStudyFieldPrefs(window.localStorage);
+    const { currentBook, currentChapter, selectedVerse } = app.state;
 
+    overlay.querySelector('[data-study-title]').textContent = studyReferenceLabel(
+        currentBook,
+        currentChapter,
+        selectedVerse,
+        tab
+    );
+    const verseTextEl = overlay.querySelector('[data-study-verse-text]');
+    verseTextEl.textContent = verseText;
+    verseTextEl.hidden = tab === 'glossary' || !verseText;
+
+    updateNavButtons(overlay, app, openState.maxVerse);
     chips.hidden = tab !== 'verse';
     glossarySearch.hidden = tab !== 'glossary';
-    panel.querySelectorAll('[data-study-field]').forEach((chip) => {
+    overlay.querySelectorAll('[data-study-field]').forEach((chip) => {
         const active = fields.includes(chip.dataset.studyField);
         chip.setAttribute('aria-pressed', String(active));
         chip.classList.toggle('study-chip--active', active);
     });
 
-    if (!body.querySelector(".study-field, .study-glossary-entry, .study-devotional-title")) {
-    body.innerHTML = `<p class="study-empty">Loading study notes…</p>`;
-  }
+    // Show the loading state whenever what is on screen is for a
+    // different tab or passage; chip toggles keep the current notes
+    // up until the re-render lands.
+    const renderKey = `${tab}|${currentBook}|${currentChapter}|${selectedVerse}`;
+    if (forceLoading || body.dataset.studyRenderKey !== renderKey) {
+        body.innerHTML = `<p class="study-empty">Loading study notes…</p>`;
+        body.scrollTop = 0;
+    }
     try {
         if (tab === 'glossary') {
             const entries = await loadStudyGlossary();
-      if (sequence !== renderSequence) return;
-            const query = panel.querySelector('[data-study-glossary-input]')?.value || '';
+            if (sequence !== renderSequence || !openState) return;
+            const query = overlay.querySelector('[data-study-glossary-input]')?.value || '';
             body.innerHTML = renderGlossary(entries, query);
-            return;
+        } else {
+            const data = await loadStudyChapter(currentBook, currentChapter);
+            if (sequence !== renderSequence || !openState) return;
+            openState.maxVerse =
+                data?.verses?.reduce((max, entry) => Math.max(max, entry.verse), 0) || null;
+            updateNavButtons(overlay, app, openState.maxVerse);
+            if (tab === 'chapter') {
+                body.innerHTML = renderChapterDevotional(data?.devotional);
+            } else {
+                const verse = Number(selectedVerse);
+                const note = data?.verses?.find((entry) => entry.verse === verse);
+                body.innerHTML = renderVerseNotes(note, fields);
+            }
         }
-        const data = await loadStudyChapter(app.state.currentBook, app.state.currentChapter);
-        if (sequence !== renderSequence) return;
-        if (tab === 'chapter') {
-            body.innerHTML = renderChapterDevotional(data?.devotional);
-            return;
-        }
-        const verse = Number(app.state.selectedVerse);
-        const note = data?.verses?.find((entry) => entry.verse === verse);
-        body.innerHTML = renderVerseNotes(note, fields);
+        body.dataset.studyRenderKey = renderKey;
     } catch (error) {
-        if (sequence !== renderSequence) return;
-        body.innerHTML = error?.studyNotFound
-            ? `<p class="study-empty">No study notes for this book.</p>`
-            : `<p class="study-empty">Study notes could not be loaded. Check your connection and try again.</p>`;
+        if (sequence !== renderSequence || !openState) return;
+        body.innerHTML = renderStudyError(error, tab);
+        delete body.dataset.studyRenderKey;
     }
 }

@@ -589,7 +589,7 @@ export function attachEventListeners(app) {
             (element) =>
               element instanceof Element &&
               element.matches(
-                ".selected-verse-glow, .verse-tools-tray, .verse-tools-trigger",
+                ".selected-verse-glow, .verse-tools-tray, .verse-tools-trigger, .study-overlay",
               ),
           )
       )

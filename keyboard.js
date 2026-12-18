@@ -2,12 +2,24 @@
 // Global keyboard shortcut handler for BibleApp.
 
 import './search-index-engine.js';
+import { isStudyPanelOpen, closeStudyPanel } from './study.js';
 
 /**
  * @param {object} app - BibleApp instance
  * @param {KeyboardEvent} e
  */
 export function handleKeyboardShortcuts(app, e) {
+    // The fullscreen study sheet is modal. Its own keydown handler
+    // stops propagation when focus is inside it; this covers focus
+    // landing outside it, so shortcuts never act behind the sheet.
+    if (isStudyPanelOpen()) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeStudyPanel();
+        }
+        return;
+    }
+
     // Search toggle
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();

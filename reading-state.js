@@ -113,10 +113,13 @@ export function applyVerseGlow(app) {
   const tray = document.createElement("div");
   tray.className = "verse-tools-tray";
   tray.setAttribute("aria-hidden", "true");
+  // A closed tray is invisible but still laid out over the verses
+  // below; inert keeps it from blocking taps or taking keyboard focus.
+  tray.inert = true;
   tray.innerHTML = `
     <div class="verse-tools-actions verse-tools-actions--top">
         <button class="verse-tool-btn verse-tool-btn--square has-tooltip" type="button" aria-label="References" title="References" data-tooltip="References"><span class="verse-tool-letter">R</span></button>
-        <button class="verse-tool-btn verse-tool-btn--square verse-tool-btn--study has-tooltip" type="button" aria-label="Study" title="Study" data-tooltip="Study" data-verse-tool="study" aria-expanded="false"><span class="verse-tool-letter">Study</span></button>
+        <button class="verse-tool-btn verse-tool-btn--square verse-tool-btn--study has-tooltip" type="button" aria-label="Study" title="Study" data-tooltip="Study" data-verse-tool="study" aria-expanded="false" aria-haspopup="dialog" aria-controls="studySheet"><span class="verse-tool-letter">Study</span></button>
     </div>
     <div class="verse-tools-actions">
         <button class="verse-tool-btn has-tooltip" type="button" aria-label="Highlight" title="Highlight" data-tooltip="Highlight"><span class="verse-tool-letter">H</span></button>
@@ -183,4 +186,5 @@ export function toggleVerseTray(wrapperOrApp, triggerArg, trayArg) {
   trigger.classList.toggle("verse-tools-trigger--open", isOpen);
   trigger.setAttribute("aria-expanded", String(isOpen));
   tray.setAttribute("aria-hidden", String(!isOpen));
+  tray.inert = !isOpen;
 }
