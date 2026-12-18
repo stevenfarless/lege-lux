@@ -136,6 +136,7 @@ body.light-mode .verse-tools-trigger:focus-visible {
   overflow: visible;
   max-height: 0;
   opacity: 0;
+  pointer-events: none;
   transition:
     max-height 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     opacity 0.25s ease;
@@ -147,6 +148,7 @@ body.light-mode .verse-tools-trigger:focus-visible {
 .verse-tools-tray--open {
   max-height: 400px;
   opacity: 1;
+  pointer-events: auto;
 }
 
 body.light-mode .verse-tools-tray {
