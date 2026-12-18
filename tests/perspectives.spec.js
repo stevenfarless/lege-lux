@@ -222,7 +222,7 @@ test.describe('Perspectives sheet', () => {
         await expect(card).toHaveAttribute('aria-expanded', 'true');
         await expect(page.locator('.persp-card-body')).toContainText('Conditional immortality');
         await expect(page.locator('.persp-card-body')).toContainText('Eternal conscious torment');
-        await expect(page.locator('.persp-card-body')).toContainText('draft');
+        await expect(card).toContainText('draft');
         await expect(page.locator('.persp-card-body')).toContainText('Annihilationism');
         await expect(page.locator('.persp-attribution')).toContainText('Different Views');
     });
@@ -305,6 +305,50 @@ test.describe('Perspectives sheet', () => {
         await marker.click();
         await expect(page.locator('[data-persp-title]')).toHaveText('Matthew 25:46');
         await expect(page.locator('.persp-body')).toContainText('The sheep and the goats');
+    });
+
+    test('desktop sheet is centered and views sit side by side', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await openAt(page, 'Matthew', 25, 46);
+        await page.locator('[data-verse-tool="perspectives"]').click();
+        const sheet = page.locator('[data-persp-sheet]');
+        const box = await sheet.boundingBox();
+        expect(box.width).toBeLessThanOrEqual(880);
+        expect(box.x).toBeGreaterThan(100);
+        await page
+            .locator('[data-persp-expand="conditional-immortality/matthew-25-31-46"]')
+            .click();
+        const views = page.locator('.persp-card-body .persp-view');
+        await expect(views).toHaveCount(2);
+        const first = await views.nth(0).boundingBox();
+        const second = await views.nth(1).boundingBox();
+        // Side by side on desktop: same top, second to the right.
+        expect(Math.abs(first.y - second.y)).toBeLessThan(4);
+        expect(second.x).toBeGreaterThan(first.x + first.width - 4);
+        const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test('phone views stack with no horizontal overflow', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 740 });
+        await openAt(page, 'Matthew', 25, 46);
+        await page.locator('[data-verse-tool="perspectives"]').click();
+        const box = await page.locator('[data-persp-sheet]').boundingBox();
+        expect(Math.round(box.width)).toBe(360);
+        await page
+            .locator('[data-persp-expand="conditional-immortality/matthew-25-31-46"]')
+            .click();
+        const views = page.locator('.persp-card-body .persp-view');
+        await expect(views).toHaveCount(2);
+        const first = await views.nth(0).boundingBox();
+        const second = await views.nth(1).boundingBox();
+        expect(second.y).toBeGreaterThan(first.y + first.height - 4);
+        const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
     });
 
     test('closed verse tray is inert and cannot block taps', async ({ page }) => {
