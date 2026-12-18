@@ -110,6 +110,7 @@ import {
   initSubAccordions,
 } from "./settings.js";
 import { handleKeyboardShortcuts } from "./keyboard.js";
+import { initPerspectives } from "./perspectives.js";
 import { attachEventListeners } from "./events.js";
 import { getHapticsDebugState, hapticFirm } from "./haptics.js";
 import {
@@ -1611,6 +1612,7 @@ class BibleApp {
           document.body.classList.contains("light-mode");
 
       attachEventListeners(this);
+      initPerspectives(this);
       attachTranslationSyncEvents(this);
       this.initializeAccordion();
       document.body.setAttribute("data-app-ready", "true");

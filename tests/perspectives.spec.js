@@ -200,39 +200,49 @@ test.describe('Perspectives sheet', () => {
         expect(Math.round(box.width)).toBe(390);
         expect(Math.round(box.height)).toBe(844);
         await expect(page.locator('[data-persp-title]')).toHaveText('Matthew 25:46');
-        await expect(page.locator('.persp-body')).toContainText('Conditional immortality');
-        await expect(page.locator('.persp-body')).toContainText('Eternal conscious torment');
-        await expect(page.locator('.persp-body')).toContainText('draft');
-        await expect(page.locator('.persp-body')).toContainText('Annihilationism');
+        // Entry starts collapsed, ready to expand; topics below.
+        const card = page.locator(
+            '[data-persp-expand="conditional-immortality/matthew-25-31-46"]'
+        );
+        await expect(card).toContainText('The sheep and the goats');
+        await expect(page.locator('.persp-body')).toContainText('All topics');
+        await card.click();
+        await expect(card).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('.persp-card-body')).toContainText('Conditional immortality');
+        await expect(page.locator('.persp-card-body')).toContainText('Eternal conscious torment');
+        await expect(page.locator('.persp-card-body')).toContainText('draft');
+        await expect(page.locator('.persp-card-body')).toContainText('Annihilationism');
         await expect(page.locator('.persp-attribution')).toContainText('Different Views');
     });
 
-    test('uncovered verse offers topic browsing, then entries', async ({ page }) => {
+    test('tray button hidden on uncovered verse; settings list browses topics', async ({ page }) => {
         await openAt(page, 'Genesis', 1, 1);
-        await page.locator('[data-verse-tool="perspectives"]').click();
+        await expect(page.locator('[data-verse-tool="perspectives"]')).toBeHidden();
 
-        await expect(page.locator('.persp-body')).toContainText(
-            'No perspectives entry covers Genesis 1:1 yet.'
-        );
+        await page.getByRole('button', { name: 'Settings' }).click();
+        await expect(page.locator('#perspectivesMarkersToggle')).toBeVisible();
+        await page.locator('#perspectivesListButton').click();
+        await expect(page.locator('[data-persp-title]')).toHaveText('All topics');
         await page.locator('[data-persp-topic="conditional-immortality"]').click();
         await expect(page.locator('[data-persp-title]')).toContainText('Conditional Immortality');
         await page.locator('[data-persp-entry="conditional-immortality/matthew-25-31-46"]').click();
         await expect(page.locator('[data-persp-title]')).toHaveText('Matthew 25:31-46');
         await expect(page.locator('.persp-body')).toContainText('The sheep and the goats');
 
-        // Back walks the stack: topic list, then the verse view.
+        // Back walks the stack: topic entries, then all topics.
         await page.locator('[data-persp-back]').click();
         await expect(page.locator('.persp-body')).toContainText('The sheep and the goats');
         await page.locator('[data-persp-back]').click();
-        await expect(page.locator('.persp-body')).toContainText(
-            'No perspectives entry covers Genesis 1:1 yet.'
-        );
+        await expect(page.locator('[data-persp-title]')).toHaveText('All topics');
         await expect(page.locator('[data-persp-back]')).toBeHidden();
     });
 
     test('related entries load in the sheet and name their topic', async ({ page }) => {
         await openAt(page, 'Matthew', 25, 46);
         await page.locator('[data-verse-tool="perspectives"]').click();
+        await page
+            .locator('[data-persp-expand="conditional-immortality/matthew-25-31-46"]')
+            .click();
         const related = page.locator(
             '.persp-related-item[data-persp-entry="soul-sleep/luke-16-19-31"]'
         );
@@ -245,7 +255,7 @@ test.describe('Perspectives sheet', () => {
     test('arrow keys do not navigate chapters; Escape keeps selection', async ({ page }) => {
         await openAt(page, 'Matthew', 25, 46);
         await page.locator('[data-verse-tool="perspectives"]').click();
-        await expect(page.locator('.persp-body')).toContainText('Conditional immortality');
+        await expect(page.locator('.persp-body')).toContainText('The sheep and the goats');
 
         await page.keyboard.press('ArrowRight');
         await expect(page.locator('[data-persp-title]')).toHaveText('Matthew 25:46');
@@ -253,7 +263,7 @@ test.describe('Perspectives sheet', () => {
 
         // Clicking sheet text drops focus to <body>; Tab must not walk
         // the page behind the modal.
-        await page.locator('.persp-question').click();
+        await page.locator('.persp-verse-text').click();
         await page.keyboard.press('Tab');
         await expect(page.locator('[data-persp-close]')).toBeFocused();
 
@@ -262,6 +272,27 @@ test.describe('Perspectives sheet', () => {
         await expect(page.locator('[data-verse-glow]')).toBeVisible();
         await expect(page.locator('.verse-tools-tray--open')).toBeVisible();
         await expect(page.locator('[data-verse-tool="perspectives"]')).toBeFocused();
+    });
+
+    test('opt-in markers appear on contested verses and open the sheet', async ({ page }) => {
+        await openAt(page, 'Matthew', 25, 46);
+        // Off by default: no markers.
+        await expect(page.locator('.persp-marker')).toHaveCount(0);
+
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(400);
+        await page.getByRole('button', { name: 'Settings' }).click();
+        await page.locator('#perspectivesMarkersToggle').check();
+        await page.locator('#closeSettingsModal').click();
+
+        // Verses 31-46 are covered; markers sit beside verse numbers.
+        const marker = page.locator('.persp-marker[data-persp-verse="46"]');
+        await expect(marker).toBeVisible();
+        await expect(page.locator('.persp-marker[data-persp-verse="30"]')).toHaveCount(0);
+        await marker.scrollIntoViewIfNeeded();
+        await marker.click();
+        await expect(page.locator('[data-persp-title]')).toHaveText('Matthew 25:46');
+        await expect(page.locator('.persp-body')).toContainText('The sheep and the goats');
     });
 
     test('closed verse tray is inert and cannot block taps', async ({ page }) => {
