@@ -339,7 +339,7 @@ function renderFurtherDebate(items) {
 }
 
 /** Full entry body. `related` is [{ topic, entry }] resolved from ids. */
-export function renderEntry(topic, entry, related = []) {
+export function renderEntry(topic, entry, related = [], { compact = false } = {}) {
     const passages = (entry.passages || [])
         .map((passage) => passage.reference)
         .filter(Boolean)
@@ -383,12 +383,19 @@ export function renderEntry(topic, entry, related = []) {
         )
         .join('');
 
-    return `
-    <article class="persp-entry">
-      <p class="persp-topic-line">${escapeHtml(topic.title || '')} ${statusBadge(entry.status)}</p>
+    // Compact form is for expandable cards, whose head already shows
+    // the topic, title, and question.
+    const head = compact
+        ? passages
+            ? `<p class="persp-passages">${escapeHtml(passages)}</p>`
+            : ''
+        : `<p class="persp-topic-line">${escapeHtml(topic.title || '')} ${statusBadge(entry.status)}</p>
       <h3 class="persp-entry-title">${escapeHtml(entry.title || '')}</h3>
       ${passages ? `<p class="persp-passages">${escapeHtml(passages)}</p>` : ''}
-      ${entry.question ? `<p class="persp-question">${escapeHtml(entry.question)}</p>` : ''}
+      ${entry.question ? `<p class="persp-question">${escapeHtml(entry.question)}</p>` : ''}`;
+    return `
+    <article class="persp-entry">
+      ${head}
       ${paragraphs(entry.framing)}
       ${renderTerminology(topic.terminology)}
       <div class="persp-views">${(entry.views || []).map(renderView).join('')}</div>
@@ -583,7 +590,7 @@ async function toggleEntryCard(head) {
         const related = (entry.related_entries || [])
             .map((id) => findEntryById(manifest, id))
             .filter(Boolean);
-        cardBody.innerHTML = renderEntry(found.topic, entry, related);
+        cardBody.innerHTML = renderEntry(found.topic, entry, related, { compact: true });
         cardBody.dataset.loaded = 'true';
     } catch (error) {
         cardBody.innerHTML = `<p class="persp-empty">This entry could not be loaded. Check your connection and try again.</p>`;
