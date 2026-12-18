@@ -5,6 +5,9 @@
 // directly — changes here are overwritten on every deploy.
 let BUILD_ID = 'pending';
 let CACHE_NAME = 'bible-pending';
+// Different Views dataset (manifest + entries), fetched at runtime so
+// new entries sync without a Lege Lux deploy. Kept across app builds.
+const PERSPECTIVES_CACHE_NAME = 'different-views-v1';
 
 const APP_SHELL_PATTERN = /\.(js|mjs|css)$/;
 const LONG_LIVED_STATIC_PATTERN = /\.(js|mjs|css|woff2?|png|ico|webmanifest)$/;
@@ -61,6 +64,7 @@ const APP_SHELL = [
   './css/interactions.css',
   './css/utilities.css',
   './css/pericope.css',
+  './css/perspectives.css',
   './css/luna-lux.css',
   './css/geek95.css',
   './app.js',
@@ -85,6 +89,7 @@ const APP_SHELL = [
   './haptics.js',
   './keyboard.js',
   './events.js',
+  './perspectives.js',
   './swipe.js',
   './firebase-config.js',
   './config/firebase-config.bundle.js',
@@ -187,7 +192,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== CACHE_NAME && k !== PERSPECTIVES_CACHE_NAME).map(k => caches.delete(k)));
     await self.clients.claim();
 
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: false });
@@ -214,6 +219,31 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin &&
     !url.hostname.endsWith('.firebaseio.com') &&
     !url.hostname.endsWith('.firebase.google.com')) {
+    return;
+  }
+
+  // Different Views data lives on the same GitHub Pages origin under
+  // /different-views/. Stale-while-revalidate: serve the cached copy
+  // immediately (offline included) and refresh it in the background,
+  // so dataset updates sync on the next open.
+  if (url.origin === self.location.origin &&
+      url.pathname.startsWith('/different-views/') &&
+      event.request.method === 'GET') {
+    event.respondWith((async () => {
+      const cache = await caches.open(PERSPECTIVES_CACHE_NAME);
+      const cached = await cache.match(event.request);
+      const refresh = fetch(event.request).then((resp) => {
+        if (resp && resp.status === 200) {
+          cache.put(event.request, resp.clone());
+        }
+        return resp;
+      });
+      if (cached) {
+        event.waitUntil(refresh.catch(() => {}));
+        return cached;
+      }
+      return refresh;
+    })());
     return;
   }
 
