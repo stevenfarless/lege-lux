@@ -233,7 +233,11 @@ self.addEventListener('fetch', (event) => {
       try {
         const resp = await fetch(event.request);
         if (resp && resp.status === 200) {
-          await cache.put(event.request, resp.clone());
+          try {
+            await cache.put(event.request, resp.clone());
+          } catch {
+            // A failed cache write must not fail the response.
+          }
         }
         return resp;
       } catch (error) {
