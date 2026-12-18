@@ -1,4 +1,0 @@
-Devotional study notes by Root to Fruit (https://root-to-fruit.faith),
-licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-Source: stevenfarless/root-to-fruit-bible-dataset at 383cf58554347871dd0c8ad116535b6cdbeb16da.
-Changes: split into per-chapter files for loading; note text unchanged.
