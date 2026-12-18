@@ -2,12 +2,33 @@
 // Global keyboard shortcut handler for BibleApp.
 
 import './search-index-engine.js';
+import {
+    isPerspectivesPanelOpen,
+    closePerspectivesPanel,
+    focusPerspectivesSheet,
+} from './perspectives.js';
 
 /**
  * @param {object} app - BibleApp instance
  * @param {KeyboardEvent} e
  */
 export function handleKeyboardShortcuts(app, e) {
+    // The fullscreen Perspectives sheet is modal. Its own keydown
+    // handler stops propagation when focus is inside it; this covers
+    // focus landing outside it, so shortcuts never act behind it.
+    if (isPerspectivesPanelOpen()) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closePerspectivesPanel();
+        } else if (e.key === 'Tab') {
+            // Focus can land on <body> after clicking sheet text;
+            // Tab must not walk the page behind the modal.
+            e.preventDefault();
+            focusPerspectivesSheet();
+        }
+        return;
+    }
+
     // Search toggle
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
