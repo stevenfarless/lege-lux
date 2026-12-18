@@ -49,8 +49,9 @@ export function loadStudyFieldPrefs(storage) {
         if (!raw) return [...DEFAULT_FIELDS];
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) return [...DEFAULT_FIELDS];
-        const valid = parsed.filter((key) => STUDY_FIELDS.some((field) => field.key === key));
-        return valid.length ? valid : [...DEFAULT_FIELDS];
+        // A saved empty array means every field was turned off; only a
+        // missing or corrupt preference falls back to defaults.
+        return parsed.filter((key) => STUDY_FIELDS.some((field) => field.key === key));
     } catch {
         return [...DEFAULT_FIELDS];
     }
@@ -69,7 +70,11 @@ let glossaryCache = null;
 
 async function fetchJson(url, fetchImpl) {
     const response = await fetchImpl(url);
-    if (!response?.ok) throw new Error(`Study data request failed: ${url}`);
+    if (!response?.ok) {
+        const error = new Error(`Study data request failed: ${url}`);
+        error.studyNotFound = response?.status === 404;
+        throw error;
+    }
     return response.json();
 }
 
@@ -100,7 +105,8 @@ export async function loadStudyGlossary(fetchImpl = fetch) {
 }
 
 function paragraphs(text) {
-    return String(text || '')
+    const joined = Array.isArray(text) ? text.join('\n\n') : text;
+    return String(joined || '')
         .split(/\n{2,}/)
         .map((part) => part.trim())
         .filter(Boolean)
@@ -281,7 +287,10 @@ function wirePanel(app, tray, panel) {
     void tray;
 }
 
+let renderSequence = 0;
+
 async function renderPanel(app, panel) {
+  const sequence = ++renderSequence;
     const body = panel.querySelector('[data-study-body]');
     const chips = panel.querySelector('[data-study-chips]');
     const glossarySearch = panel.querySelector('[data-study-glossary-search]');
@@ -296,15 +305,19 @@ async function renderPanel(app, panel) {
         chip.classList.toggle('study-chip--active', active);
     });
 
+    if (!body.querySelector(".study-field, .study-glossary-entry, .study-devotional-title")) {
     body.innerHTML = `<p class="study-empty">Loading study notes…</p>`;
+  }
     try {
         if (tab === 'glossary') {
             const entries = await loadStudyGlossary();
+      if (sequence !== renderSequence) return;
             const query = panel.querySelector('[data-study-glossary-input]')?.value || '';
             body.innerHTML = renderGlossary(entries, query);
             return;
         }
         const data = await loadStudyChapter(app.state.currentBook, app.state.currentChapter);
+        if (sequence !== renderSequence) return;
         if (tab === 'chapter') {
             body.innerHTML = renderChapterDevotional(data?.devotional);
             return;
@@ -312,7 +325,10 @@ async function renderPanel(app, panel) {
         const verse = Number(app.state.selectedVerse);
         const note = data?.verses?.find((entry) => entry.verse === verse);
         body.innerHTML = renderVerseNotes(note, fields);
-    } catch {
-        body.innerHTML = `<p class="study-empty">Study notes could not be loaded. Check your connection and try again.</p>`;
+    } catch (error) {
+        if (sequence !== renderSequence) return;
+        body.innerHTML = error?.studyNotFound
+            ? `<p class="study-empty">No study notes for this book.</p>`
+            : `<p class="study-empty">Study notes could not be loaded. Check your connection and try again.</p>`;
     }
 }

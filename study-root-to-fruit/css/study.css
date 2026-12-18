@@ -173,7 +173,7 @@ body.light-mode .study-chip--active {
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 16px;
 }
 
 body.light-mode .study-glossary-search input {

@@ -64,6 +64,17 @@ export function handleKeyboardShortcuts(app, e) {
         return; // swallow all other keys while translation modal is open
     }
 
+    // Typing in a field (e.g. glossary search) or activating a focused
+    // control (e.g. Study button, tabs, chips) must never trigger
+    // reading shortcuts.
+    const target = e.target;
+    if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable], button, a[href], [role="tab"]')
+    ) {
+        return;
+    }
+
     // Navigation and reading shortcuts — only when no modal/search is open
     const modalOpen = !!document.querySelector('.modal.active');
     const searchOpen = !!app.searchContainer?.classList.contains('active');

@@ -21,6 +21,8 @@ import sys
 import urllib.request
 
 # Pinned so deploys are reproducible; bump deliberately when the fork syncs.
+# When bumping, also bump STUDY_CACHE_NAME in sw.js to the new short commit
+# so readers' cached chapters refresh instead of going stale.
 DATASET_COMMIT = "383cf58554347871dd0c8ad116535b6cdbeb16da"
 DATASET_BASE = (
     "https://raw.githubusercontent.com/stevenfarless/"
@@ -56,7 +58,7 @@ def read_rows(name, source_dir):
     if source_dir:
         text = (pathlib.Path(source_dir) / name).read_text(encoding="utf-8")
     else:
-        with urllib.request.urlopen(f"{DATASET_BASE}/{name}") as response:
+        with urllib.request.urlopen(f"{DATASET_BASE}/{name}", timeout=120) as response:
             text = response.read().decode("utf-8")
     return [json.loads(line) for line in text.splitlines() if line.strip()]
 
