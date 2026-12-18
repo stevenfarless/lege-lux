@@ -5,6 +5,7 @@ import './search-index-engine.js';
 import {
     isPerspectivesPanelOpen,
     closePerspectivesPanel,
+    focusPerspectivesSheet,
 } from './perspectives.js';
 
 /**
@@ -19,6 +20,11 @@ export function handleKeyboardShortcuts(app, e) {
         if (e.key === 'Escape') {
             e.preventDefault();
             closePerspectivesPanel();
+        } else if (e.key === 'Tab') {
+            // Focus can land on <body> after clicking sheet text;
+            // Tab must not walk the page behind the modal.
+            e.preventDefault();
+            focusPerspectivesSheet();
         }
         return;
     }
