@@ -64,6 +64,24 @@ export function handleKeyboardShortcuts(app, e) {
         return; // swallow all other keys while translation modal is open
     }
 
+    // Typing in a field (e.g. glossary search) or activating a focused
+    // control (e.g. Study button, tabs, chips) must never trigger
+    // reading shortcuts.
+    const target = e.target;
+    if (target instanceof Element) {
+        if (target.closest('input, textarea, select, [contenteditable]')) {
+            return;
+        }
+        // Enter/Space activate a focused control natively; other
+        // shortcuts still work after clicking a button.
+        if (
+            (e.key === 'Enter' || e.key === ' ') &&
+            target.closest('button, a[href], [role="tab"]')
+        ) {
+            return;
+        }
+    }
+
     // Navigation and reading shortcuts — only when no modal/search is open
     const modalOpen = !!document.querySelector('.modal.active');
     const searchOpen = !!app.searchContainer?.classList.contains('active');
