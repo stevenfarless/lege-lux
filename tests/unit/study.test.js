@@ -120,3 +120,23 @@ describe('renderGlossary', () => {
         expect(renderGlossary(entries, 'zzzz')).toContain('No glossary terms');
     });
 });
+
+describe("review regressions", () => {
+  it("keeps a saved empty field list empty", () => {
+    const storage = {
+      getItem: () => "[]",
+      setItem: () => {},
+    };
+    expect(loadStudyFieldPrefs(storage)).toEqual([]);
+  });
+
+  it("renders list-valued reflection questions as separate paragraphs", () => {
+    const html = renderChapterDevotional({
+      devotional_title: "T",
+      reflection_questions: ["One?", "Two?"],
+    });
+    expect(html).toContain("<p>One?</p>");
+    expect(html).toContain("<p>Two?</p>");
+    expect(html).not.toContain("One?,Two?");
+  });
+});

@@ -5,7 +5,9 @@
 // directly — changes here are overwritten on every deploy.
 let BUILD_ID = 'pending';
 let CACHE_NAME = 'bible-pending';
-const STUDY_CACHE_NAME = 'study-notes-v1';
+// Bump the suffix when the pinned dataset commit in
+// scripts/build-study-data.py changes, so cached chapters refresh.
+const STUDY_CACHE_NAME = 'study-notes-383cf58';
 
 const APP_SHELL_PATTERN = /\.(js|mjs|css)$/;
 const LONG_LIVED_STATIC_PATTERN = /\.(js|mjs|css|woff2?|png|ico|webmanifest)$/;
