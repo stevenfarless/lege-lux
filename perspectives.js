@@ -174,7 +174,9 @@ export function clearPerspectivesCaches() {
 }
 
 async function fetchJson(url, fetchImpl) {
-    const response = await fetchImpl(url);
+    // no-cache forces ETag revalidation, so the browser HTTP cache
+    // cannot serve a stale manifest inside its freshness lifetime.
+    const response = await fetchImpl(url, { cache: 'no-cache' });
     if (!response?.ok) throw new Error(`Perspectives request failed: ${url}`);
     return response.json();
 }

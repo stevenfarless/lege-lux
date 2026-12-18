@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
     bookUsfm,
+    clearPerspectivesCaches,
+    loadManifest,
     findEntriesForVerse,
     findEntryById,
     mergeFurtherDebate,
@@ -273,6 +275,24 @@ describe('topic and entry lists', () => {
         const entries = renderEntryList(manifest.topics[0]);
         expect(entries).toContain('Matthew 25:31-46');
         expect(entries).toContain('Annihilationism');
+    });
+});
+
+describe('dataset cache clearing', () => {
+    it('refetches the manifest after caches clear', async () => {
+        let calls = 0;
+        const fetchImpl = async () => {
+            calls += 1;
+            return { ok: true, json: async () => manifest };
+        };
+        clearPerspectivesCaches();
+        await loadManifest(fetchImpl);
+        await loadManifest(fetchImpl);
+        expect(calls).toBe(1);
+        clearPerspectivesCaches();
+        await loadManifest(fetchImpl);
+        expect(calls).toBe(2);
+        clearPerspectivesCaches();
     });
 });
 
