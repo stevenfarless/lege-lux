@@ -1,5 +1,5 @@
 // BUILD_ID is injected at deploy time by the CI workflow:
-//   sed -i "s/c2bf62e/$GITHUB_SHA/g" sw.js
+//   sed -i "s/0383e78/$GITHUB_SHA/g" sw.js
 // The placeholder below is replaced with the full commit SHA before
 // the file is published to GitHub Pages. Never edit the placeholder
 // directly — changes here are overwritten on every deploy.
@@ -158,7 +158,7 @@ function translationFromUrl(pathname) {
 }
 
 function resolveBuildId() {
-  return 'c2bf62e';
+  return '0383e78';
 }
 
 async function precacheFiles() {
