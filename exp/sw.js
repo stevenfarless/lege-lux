@@ -1,10 +1,13 @@
 // BUILD_ID is injected at deploy time by the CI workflow:
-//   sed -i "s/2c13106/$GITHUB_SHA/g" sw.js
+//   sed -i "s/cec28f1/$GITHUB_SHA/g" sw.js
 // The placeholder below is replaced with the full commit SHA before
 // the file is published to GitHub Pages. Never edit the placeholder
 // directly — changes here are overwritten on every deploy.
 let BUILD_ID = 'pending';
 let CACHE_NAME = 'bible-pending';
+// Bump the suffix when the pinned dataset commit in
+// scripts/build-study-data.py changes, so cached chapters refresh.
+const STUDY_CACHE_NAME = 'study-notes-383cf58';
 
 const APP_SHELL_PATTERN = /\.(js|mjs|css)$/;
 const LONG_LIVED_STATIC_PATTERN = /\.(js|mjs|css|woff2?|png|ico|webmanifest)$/;
@@ -63,6 +66,7 @@ const APP_SHELL = [
   './css/pericope.css',
   './css/luna-lux.css',
   './css/geek95.css',
+  './css/study.css',
   './app.js',
   './install-prompt.js',
   './bible-api.js',
@@ -85,6 +89,7 @@ const APP_SHELL = [
   './haptics.js',
   './keyboard.js',
   './events.js',
+  './study.js',
   './swipe.js',
   './firebase-config.js',
   './config/firebase-config.bundle.js',
@@ -153,7 +158,7 @@ function translationFromUrl(pathname) {
 }
 
 function resolveBuildId() {
-  return '2c13106';
+  return 'cec28f1';
 }
 
 async function precacheFiles() {
@@ -187,7 +192,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== CACHE_NAME && k !== STUDY_CACHE_NAME).map(k => caches.delete(k)));
     await self.clients.claim();
 
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: false });
@@ -214,6 +219,22 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin &&
     !url.hostname.endsWith('.firebaseio.com') &&
     !url.hostname.endsWith('.firebase.google.com')) {
+    return;
+  }
+
+  // Study notes: per-chapter files, cache-first so studied chapters
+  // keep working offline. Kept in their own cache across app builds.
+  if (url.origin === self.location.origin && url.pathname.includes('/study/root-to-fruit/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(STUDY_CACHE_NAME);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const resp = await fetch(event.request);
+      if (event.request.method === 'GET' && resp && resp.status === 200) {
+        cache.put(event.request, resp.clone());
+      }
+      return resp;
+    })());
     return;
   }
 

@@ -16,3 +16,5 @@ build/
 # Test output
 test-results/
 playwright-report/
+
+# Generated at deploy time by scripts/build-study-data.py

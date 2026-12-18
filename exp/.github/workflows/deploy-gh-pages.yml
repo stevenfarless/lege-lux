@@ -96,6 +96,13 @@ jobs:
             sed -i "s|__FIREBASE_MESSAGING_SENDER_ID__|${FIREBASE_MESSAGING_SENDER_ID}|g" "$f"
           done
 
+      - name: Build study notes data
+        run: |
+          python3 scripts/build-study-data.py
+          # Generated data is gitignored in the repo; un-ignore it here so
+          # the Pages publish commit actually includes the chapter files.
+          sed -i '/^study\/$/d' .gitignore
+
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
