@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 import {
     bookUsfm,
     clearPerspectivesCaches,
+    contestedVerseNumbers,
     loadManifest,
+    renderEntryCard,
     findEntriesForVerse,
     findEntryById,
     mergeFurtherDebate,
@@ -279,20 +281,48 @@ describe('topic and entry lists', () => {
 });
 
 describe('dataset cache clearing', () => {
-    it('refetches the manifest after caches clear', async () => {
+    it('keeps the manifest for contested detection, refetches on force', async () => {
         let calls = 0;
         const fetchImpl = async () => {
             calls += 1;
             return { ok: true, json: async () => manifest };
         };
+        await loadManifest(fetchImpl, { force: true });
+        const afterForce = calls;
+        await loadManifest(fetchImpl);
         clearPerspectivesCaches();
         await loadManifest(fetchImpl);
-        await loadManifest(fetchImpl);
-        expect(calls).toBe(1);
-        clearPerspectivesCaches();
-        await loadManifest(fetchImpl);
-        expect(calls).toBe(2);
-        clearPerspectivesCaches();
+        expect(calls).toBe(afterForce);
+        await loadManifest(fetchImpl, { force: true });
+        expect(calls).toBe(afterForce + 1);
+    });
+});
+
+describe('contestedVerseNumbers', () => {
+    it('collects covered verses and whole-chapter flags', () => {
+        const matthew = contestedVerseNumbers(manifest, 'Matthew', 25);
+        expect(matthew.wholeChapter).toBe(false);
+        expect(matthew.verses.has(31)).toBe(true);
+        expect(matthew.verses.has(46)).toBe(true);
+        expect(matthew.verses.has(30)).toBe(false);
+        const psalm = contestedVerseNumbers(manifest, 'Psalm', 146);
+        expect(psalm.wholeChapter).toBe(true);
+        const genesis = contestedVerseNumbers(manifest, 'Genesis', 1);
+        expect(genesis.verses.size).toBe(0);
+        expect(genesis.wholeChapter).toBe(false);
+    });
+});
+
+describe('renderEntryCard', () => {
+    it('renders a collapsed card with topic, title, and question', () => {
+        const html = renderEntryCard(
+            manifest.topics[0],
+            manifest.topics[0].entries[0]
+        );
+        expect(html).toContain('data-persp-expand="conditional-immortality/matthew-25-31-46"');
+        expect(html).toContain('aria-expanded="false"');
+        expect(html).toContain('The sheep and the goats');
+        expect(html).toContain('hidden');
     });
 });
 

@@ -1,7 +1,11 @@
 // reading-state.js
 // Responsibility: navigation, verse selection, highlight, reading position.
 
-import { togglePerspectivesPanel } from "./perspectives.js";
+import {
+  togglePerspectivesPanel,
+  isVerseContested,
+  loadManifest,
+} from "./perspectives.js";
 
 export function initializeState() {
   return {
@@ -156,6 +160,28 @@ export function applyVerseGlow(app) {
   const perspectivesButton = tray.querySelector(
     '[data-verse-tool="perspectives"]',
   );
+  // The button shows only on contested verses. While the manifest is
+  // still loading it stays hidden and appears once coverage is known.
+  if (perspectivesButton) {
+    const { currentBook, currentChapter, selectedVerse } = app.state;
+    const contested = isVerseContested(
+      currentBook,
+      currentChapter,
+      selectedVerse,
+    );
+    perspectivesButton.hidden = contested !== true;
+    if (contested === null) {
+      loadManifest()
+        .then(() => {
+          if (perspectivesButton.isConnected) {
+            perspectivesButton.hidden =
+              isVerseContested(currentBook, currentChapter, selectedVerse) !==
+              true;
+          }
+        })
+        .catch(() => {});
+    }
+  }
   perspectivesButton?.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
