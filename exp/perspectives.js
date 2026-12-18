@@ -610,6 +610,13 @@ function wireOverlay(overlay) {
             await renderCurrentView();
             return;
         }
+        const allTopicsHead = event.target.closest('[data-persp-all-topics]');
+        if (allTopicsHead) {
+            const expanded = allTopicsHead.getAttribute('aria-expanded') === 'true';
+            allTopicsHead.setAttribute('aria-expanded', String(!expanded));
+            overlay.querySelector('[data-persp-all-topics-body]').hidden = expanded;
+            return;
+        }
         if (event.target.closest('[data-persp-topics]')) {
             await pushView({ kind: 'topics' });
             return;
@@ -746,11 +753,17 @@ async function renderCurrentView() {
                  ${matches.map(({ topic, entry }) => renderEntryCard(topic, entry)).join('')}
                </section>`
             : `<p class="persp-empty">No perspectives entry covers ${escapeHtml(label)} yet.</p>`;
+        // All topics stays collapsed here: the verse's own entries are
+        // the point, and the full list is one tap away when wanted.
         body.innerHTML = `
           ${verseSection}
           <section class="persp-section">
-            <h4 class="persp-section-title">All topics</h4>
-            ${renderTopicList(manifest)}
+            <button type="button" class="persp-all-topics-head" data-persp-all-topics
+              aria-expanded="false">
+              <span>All topics</span>
+              <span class="persp-card-chevron" aria-hidden="true">&#9662;</span>
+            </button>
+            <div data-persp-all-topics-body hidden>${renderTopicList(manifest)}</div>
           </section>`;
     } catch (error) {
         if (sequence !== renderSequence || !openState) return;
