@@ -1,0 +1,219 @@
+/* Study section inside the verse-tools toolbox.
+   Matches the tray's gold-tinted tokens in interactions.css so every
+   theme and light mode carries through without new color decisions. */
+
+.verse-tools-actions--top {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+}
+
+.verse-tool-btn--study {
+    width: auto;
+    min-width: 44px;
+    padding: 0 14px;
+}
+
+.verse-tool-btn--active {
+    background: rgba(255, 215, 0, 0.22);
+    border-color: rgba(255, 215, 0, 0.65);
+}
+
+body.light-mode .verse-tool-btn--active {
+    background: rgba(255, 140, 0, 0.22);
+    border-color: rgba(255, 140, 0, 0.65);
+}
+
+/* The tray grows when the study section is open; the panel itself
+   scrolls so the toolbox never pushes the verse off screen. */
+.verse-tools-tray--open.verse-tools-tray--study {
+    max-height: min(78vh, 720px);
+}
+
+.study-panel {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+        opacity 0.25s ease,
+        transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    padding: 4px 2px 12px;
+    text-align: left;
+}
+
+.study-panel--open {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.study-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 215, 0, 0.18);
+    border-radius: 999px;
+}
+
+body.light-mode .study-tabs {
+    border-color: rgba(255, 140, 0, 0.25);
+}
+
+.study-tab {
+    flex: 1;
+    padding: 7px 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.study-tab[aria-selected='true'] {
+    background: rgba(255, 215, 0, 0.18);
+}
+
+body.light-mode .study-tab[aria-selected='true'] {
+    background: rgba(255, 140, 0, 0.18);
+}
+
+.study-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.study-chip {
+    padding: 5px 11px;
+    border: 1px solid rgba(255, 215, 0, 0.25);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.study-chip--active {
+    background: rgba(255, 215, 0, 0.2);
+    border-color: rgba(255, 215, 0, 0.55);
+}
+
+body.light-mode .study-chip {
+    border-color: rgba(255, 140, 0, 0.35);
+}
+
+body.light-mode .study-chip--active {
+    background: rgba(255, 140, 0, 0.2);
+    border-color: rgba(255, 140, 0, 0.6);
+}
+
+.study-body {
+    max-height: min(46vh, 440px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
+.study-body p {
+    margin: 0 0 0.7em;
+    text-indent: 0;
+}
+
+.study-field {
+    margin-bottom: 14px;
+}
+
+.study-field-label {
+    margin: 0 0 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.75;
+}
+
+.study-field-hint {
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+}
+
+.study-devotional-title {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+}
+
+.study-glossary-entry {
+    margin-bottom: 14px;
+}
+
+.study-glossary-refs {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.study-glossary-search input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 215, 0, 0.25);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9rem;
+}
+
+body.light-mode .study-glossary-search input {
+    border-color: rgba(255, 140, 0, 0.35);
+}
+
+.study-empty {
+    opacity: 0.75;
+}
+
+.study-attribution {
+    margin: 14px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 215, 0, 0.12);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    opacity: 0.75;
+}
+
+body.light-mode .study-attribution {
+    border-top-color: rgba(255, 140, 0, 0.18);
+}
+
+.study-attribution a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.study-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .study-panel {
+        transition: none;
+        transform: none;
+    }
+}
