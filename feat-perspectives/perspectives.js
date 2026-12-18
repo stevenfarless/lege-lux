@@ -7,9 +7,9 @@
 // republishes on every push to that repo: a manifest listing every
 // topic and entry with its passages, plus one JSON file per entry.
 // New or edited entries therefore appear here with no Lege Lux deploy.
-// The service worker caches responses stale-while-revalidate, so
-// entries already read keep working offline and refresh in the
-// background. Nothing loads until the Perspectives button is pressed.
+// The service worker caches responses network-first with a cache
+// fallback, so edits sync on the next open and entries already read
+// keep working offline. Nothing loads until the button is pressed.
 
 import { escapeHtml } from './js/utils.js';
 
@@ -162,8 +162,16 @@ export function mergeFurtherDebate(entryItems, topicItems) {
     return merged;
 }
 
+// In-memory caches last only while the sheet is open, so reopening
+// it revalidates against the dataset site and edits sync. Offline
+// copies live in the service worker cache.
 let manifestCache = null;
 const entryCache = new Map();
+
+export function clearPerspectivesCaches() {
+    manifestCache = null;
+    entryCache.clear();
+}
 
 async function fetchJson(url, fetchImpl) {
     const response = await fetchImpl(url);
@@ -251,7 +259,7 @@ function renderTerminology(terminology) {
         .map(
             (term) => `
         <div class="persp-term">
-          <p><strong>${escapeHtml(term.term)}</strong>${
+          <p><strong>${escapeHtml(term.term || '')}</strong>${
               term.also_called
                   ? ` <span class="persp-also">also called ${escapeHtml(term.also_called)}</span>`
                   : ''
@@ -269,7 +277,9 @@ function renderFurtherDebate(items) {
     const list = items
         .map((item) => {
             const title =
-                item.status === 'published' && item.url
+                item.status === 'published' &&
+                typeof item.url === 'string' &&
+                item.url.startsWith('https://')
                     ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>`
                     : `<span class="persp-coming-soon">${escapeHtml(item.title)} <span class="persp-badge">coming soon</span></span>`;
             return `<li>${title}${item.note ? `<p>${escapeHtml(item.note)}</p>` : ''}</li>`;
@@ -288,7 +298,7 @@ export function renderEntry(topic, entry, related = []) {
         .map(
             (term) => `
         <div class="persp-term">
-          <p><strong>${escapeHtml(term.term)}</strong>${
+          <p><strong>${escapeHtml(term.term || '')}</strong>${
               term.original ? ` <span lang="auto">${escapeHtml(term.original)}</span>` : ''
           } <span class="persp-also">${escapeHtml(term.language || '')}</span></p>
           ${paragraphs(term.note)}
@@ -462,10 +472,16 @@ export function isPerspectivesPanelOpen() {
     return openState !== null;
 }
 
+/** Pull keyboard focus back into the modal sheet. */
+export function focusPerspectivesSheet() {
+    openState?.overlay.querySelector('[data-persp-close]')?.focus();
+}
+
 export function closePerspectivesPanel() {
     if (!openState) return;
     const { overlay, button } = openState;
     openState = null;
+    clearPerspectivesCaches();
     renderSequence += 1;
     overlay.classList.remove('persp-overlay--open');
     overlay.hidden = true;

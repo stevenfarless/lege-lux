@@ -1,5 +1,5 @@
 // BUILD_ID is injected at deploy time by the CI workflow:
-//   sed -i "s/9b219bc/$GITHUB_SHA/g" sw.js
+//   sed -i "s/cf5a0e7/$GITHUB_SHA/g" sw.js
 // The placeholder below is replaced with the full commit SHA before
 // the file is published to GitHub Pages. Never edit the placeholder
 // directly — changes here are overwritten on every deploy.
@@ -158,7 +158,7 @@ function translationFromUrl(pathname) {
 }
 
 function resolveBuildId() {
-  return '9b219bc';
+  return 'cf5a0e7';
 }
 
 async function precacheFiles() {
@@ -223,26 +223,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Different Views data lives on the same GitHub Pages origin under
-  // /different-views/. Stale-while-revalidate: serve the cached copy
-  // immediately (offline included) and refresh it in the background,
-  // so dataset updates sync on the next open.
+  // /different-views/. Network-first so dataset edits sync on the
+  // next open, with the cached copy as the offline fallback.
   if (url.origin === self.location.origin &&
       url.pathname.startsWith('/different-views/') &&
       event.request.method === 'GET') {
     event.respondWith((async () => {
       const cache = await caches.open(PERSPECTIVES_CACHE_NAME);
-      const cached = await cache.match(event.request);
-      const refresh = fetch(event.request).then((resp) => {
+      try {
+        const resp = await fetch(event.request);
         if (resp && resp.status === 200) {
-          cache.put(event.request, resp.clone());
+          await cache.put(event.request, resp.clone());
         }
         return resp;
-      });
-      if (cached) {
-        event.waitUntil(refresh.catch(() => {}));
-        return cached;
+      } catch (error) {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        throw error;
       }
-      return refresh;
     })());
     return;
   }
