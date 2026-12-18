@@ -162,14 +162,16 @@ export function mergeFurtherDebate(entryItems, topicItems) {
     return merged;
 }
 
-// In-memory caches last only while the sheet is open, so reopening
-// it revalidates against the dataset site and edits sync. Offline
-// copies live in the service worker cache.
-let manifestCache = null;
+// The manifest is kept for the session so contested verses can be
+// detected (tray button, markers) without refetching; opening the
+// sheet revalidates it so dataset edits sync. Entry bodies are
+// cached only while the sheet is open. Offline copies live in the
+// service worker cache.
+let manifestData = null;
+let manifestPromise = null;
 const entryCache = new Map();
 
 export function clearPerspectivesCaches() {
-    manifestCache = null;
     entryCache.clear();
 }
 
@@ -181,16 +183,62 @@ async function fetchJson(url, fetchImpl) {
     return response.json();
 }
 
-export async function loadManifest(fetchImpl = fetch) {
-    if (!manifestCache) {
-        manifestCache = fetchJson(`${PERSPECTIVES_BASE}/manifest.json`, fetchImpl);
+export async function loadManifest(fetchImpl = fetch, { force = false } = {}) {
+    if (manifestData && !force) return manifestData;
+    if (!manifestPromise) {
+        manifestPromise = fetchJson(
+            `${PERSPECTIVES_BASE}/manifest.json`,
+            fetchImpl
+        )
+            .then((manifest) => {
+                manifestData = manifest;
+                return manifest;
+            })
+            .finally(() => {
+                manifestPromise = null;
+            });
     }
     try {
-        return await manifestCache;
+        return await manifestPromise;
     } catch (error) {
-        manifestCache = null;
+        // A failed revalidation keeps the last known manifest, so
+        // contested detection keeps working offline.
+        if (manifestData) return manifestData;
         throw error;
     }
+}
+
+/**
+ * Is this verse covered by a Perspectives entry? True/false when the
+ * manifest is loaded, null while it is still unknown.
+ */
+export function isVerseContested(book, chapter, verse) {
+    if (!manifestData) return null;
+    return findEntriesForVerse(manifestData, book, chapter, verse).length > 0;
+}
+
+/** Verse numbers in a chapter covered by entries, for markers. */
+export function contestedVerseNumbers(manifest, book, chapter) {
+    const verses = new Set();
+    let wholeChapter = false;
+    for (const topic of manifest?.topics || []) {
+        for (const entry of topic.entries || []) {
+            for (const passage of entry.passages || []) {
+                if (passage.book !== bookUsfm(book)) continue;
+                if (Number(passage.chapter) !== Number(chapter)) continue;
+                if (passage.verse_start == null && passage.verse_end == null) {
+                    wholeChapter = true;
+                    continue;
+                }
+                const start = passage.verse_start ?? passage.verse_end;
+                const end = passage.verse_end ?? passage.verse_start;
+                for (let verse = start; verse <= end; verse += 1) {
+                    verses.add(verse);
+                }
+            }
+        }
+    }
+    return { verses, wholeChapter };
 }
 
 export async function loadEntry(path, fetchImpl = fetch) {
@@ -359,6 +407,24 @@ export function renderEntry(topic, entry, related = []) {
     </article>`;
 }
 
+/**
+ * Collapsed entry card for the verse view: topic, title, and question
+ * up front, full entry loaded on expand.
+ */
+export function renderEntryCard(topic, entry) {
+    return `
+      <div class="persp-card">
+        <button type="button" class="persp-card-head" data-persp-expand="${escapeHtml(entry.id)}"
+          aria-expanded="false">
+          <span class="persp-card-topic">${escapeHtml(topic.title || '')} ${statusBadge(entry.status)}</span>
+          <span class="persp-card-title">${escapeHtml(entry.title || '')}</span>
+          <span class="persp-card-question">${escapeHtml(entry.question || '')}</span>
+          <span class="persp-card-chevron" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="persp-card-body" data-persp-card-body hidden></div>
+      </div>`;
+}
+
 export function renderTopicList(manifest) {
     const items = (manifest?.topics || [])
         .map(
@@ -444,7 +510,7 @@ function ensureOverlay() {
  * Open or close the Perspectives sheet for the selected verse.
  * Returns a promise resolving when the first view has rendered.
  */
-export async function togglePerspectivesPanel(app, tray, button) {
+export async function togglePerspectivesPanel(app, tray, button, options = {}) {
     if (openState) {
         closePerspectivesPanel();
         return;
@@ -455,11 +521,16 @@ export async function togglePerspectivesPanel(app, tray, button) {
         app,
         button,
         overlay,
-        verseText: verseEl?.textContent?.replace(/^\s*\d+\s*/, '').trim() || '',
+        verseText:
+            options.verseText ??
+            verseEl?.textContent?.replace(/^\s*\d+\s*/, '').trim() ??
+            '',
+        // Explicit verse context (marker tap); defaults to selection.
+        context: options.context || null,
         manifest: null,
         // Navigation stack of views: { kind: 'verse' | 'topics' |
         // 'topic' | 'entry', topicId?, entryId? }
-        stack: [{ kind: 'verse' }],
+        stack: [{ kind: options.view || 'verse' }],
     };
     overlay.hidden = false;
     document.body.classList.add('persp-scroll-lock');
@@ -493,6 +564,32 @@ export function closePerspectivesPanel() {
     if (button?.isConnected) button.focus();
 }
 
+async function toggleEntryCard(head) {
+    const cardBody = head.parentElement.querySelector('[data-persp-card-body]');
+    const expanded = head.getAttribute('aria-expanded') === 'true';
+    if (expanded) {
+        head.setAttribute('aria-expanded', 'false');
+        cardBody.hidden = true;
+        return;
+    }
+    head.setAttribute('aria-expanded', 'true');
+    cardBody.hidden = false;
+    if (cardBody.dataset.loaded) return;
+    cardBody.innerHTML = `<p class="persp-empty">Loading…</p>`;
+    try {
+        const manifest = openState.manifest;
+        const found = findEntryById(manifest, head.dataset.perspExpand);
+        const entry = await loadEntry(found.entry.path);
+        const related = (entry.related_entries || [])
+            .map((id) => findEntryById(manifest, id))
+            .filter(Boolean);
+        cardBody.innerHTML = renderEntry(found.topic, entry, related);
+        cardBody.dataset.loaded = 'true';
+    } catch (error) {
+        cardBody.innerHTML = `<p class="persp-empty">This entry could not be loaded. Check your connection and try again.</p>`;
+    }
+}
+
 function pushView(view) {
     openState.stack.push(view);
     return renderCurrentView();
@@ -520,6 +617,11 @@ function wireOverlay(overlay) {
         const topicButton = event.target.closest('[data-persp-topic]');
         if (topicButton) {
             await pushView({ kind: 'topic', topicId: topicButton.dataset.perspTopic });
+            return;
+        }
+        const expandButton = event.target.closest('[data-persp-expand]');
+        if (expandButton) {
+            await toggleEntryCard(expandButton);
             return;
         }
         const entryButton = event.target.closest('[data-persp-entry]');
@@ -581,7 +683,9 @@ async function renderCurrentView() {
     body.scrollTop = 0;
     try {
         if (!openState.manifest) {
-            openState.manifest = await loadManifest();
+            // Revalidate on open so dataset edits sync; a failed
+            // revalidation falls back to the last known manifest.
+            openState.manifest = await loadManifest(fetch, { force: true });
             if (sequence !== renderSequence || !openState) return;
         }
         const manifest = openState.manifest;
@@ -618,38 +722,181 @@ async function renderCurrentView() {
             return;
         }
 
-        // Verse view: entries covering the selected verse.
-        overlay.querySelector('[data-persp-title]').textContent = referenceLabel(app);
-        const { currentBook, currentChapter, selectedVerse } = app.state;
-        const matches = findEntriesForVerse(manifest, currentBook, currentChapter, selectedVerse);
-        if (!matches.length) {
-            body.innerHTML = `
-              <p class="persp-empty">No perspectives entry covers ${escapeHtml(referenceLabel(app))} yet.</p>
-              <p class="persp-empty">Browse the topics covered so far:</p>
-              ${renderTopicList(manifest)}`;
-            return;
-        }
-        const entries = await Promise.all(
-            matches.map(async ({ topic, entry }) => ({
-                topic,
-                entry: await loadEntry(entry.path),
-            }))
+        // Verse view: entries covering the verse, collapsed and ready
+        // to expand, with every topic browsable below.
+        const context = openState.context || {
+            book: app.state.currentBook,
+            chapter: app.state.currentChapter,
+            verse: app.state.selectedVerse,
+        };
+        const label =
+            context.verse == null
+                ? `${context.book} ${context.chapter}`
+                : `${context.book} ${context.chapter}:${context.verse}`;
+        overlay.querySelector('[data-persp-title]').textContent = label;
+        const matches = findEntriesForVerse(
+            manifest,
+            context.book,
+            context.chapter,
+            context.verse
         );
-        if (sequence !== renderSequence || !openState) return;
-        body.innerHTML =
-            entries
-                .map(({ topic, entry }) => {
-                    const related = (entry.related_entries || [])
-                        .map((id) => findEntryById(manifest, id))
-                        .filter(Boolean);
-                    return renderEntry(topic, entry, related);
-                })
-                .join('<hr class="persp-divider">') +
-            `<p class="persp-browse"><button type="button" class="persp-browse-btn" data-persp-topics>Browse all topics</button></p>`;
+        const verseSection = matches.length
+            ? `<section class="persp-section">
+                 <h4 class="persp-section-title">Perspectives on ${escapeHtml(label)}</h4>
+                 ${matches.map(({ topic, entry }) => renderEntryCard(topic, entry)).join('')}
+               </section>`
+            : `<p class="persp-empty">No perspectives entry covers ${escapeHtml(label)} yet.</p>`;
+        body.innerHTML = `
+          ${verseSection}
+          <section class="persp-section">
+            <h4 class="persp-section-title">All topics</h4>
+            ${renderTopicList(manifest)}
+          </section>`;
     } catch (error) {
         if (sequence !== renderSequence || !openState) return;
         body.innerHTML = `
           <p class="persp-empty">Perspectives could not be loaded. Check your connection and try again.</p>
           <button type="button" class="persp-retry" data-persp-retry>Try again</button>`;
+    }
+}
+
+// --- Contested-verse markers and settings ---------------------------
+// Opt-in, off by default. When on, verses covered by a Perspectives
+// entry carry a small scales marker beside the verse number; tapping
+// it opens the sheet to that verse's entries. The Settings section
+// explains the toggle and offers the full topic list, so the feature
+// can be explored before anything is turned on.
+
+const MARKERS_KEY = 'perspectivesMarkers';
+
+export function markersEnabled() {
+    try {
+        return localStorage.getItem(MARKERS_KEY) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function setMarkersEnabled(enabled) {
+    try {
+        localStorage.setItem(MARKERS_KEY, String(enabled));
+    } catch {
+        // Storage unavailable; the toggle still applies this session.
+    }
+}
+
+const SCALES_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18"/><path d="M8 21h8"/><path d="M12 6H5m7 0h7"/><path d="M5 6l-2.5 6a3.5 3.5 0 0 0 5 0L5 6z"/><path d="M19 6l-2.5 6a3.5 3.5 0 0 0 5 0L19 6z"/><circle cx="12" cy="4" r="1" fill="currentColor"/></svg>`;
+
+/**
+ * Add or remove markers in the current chapter pane. Safe to call
+ * repeatedly; existing markers are left in place.
+ */
+export function applyPerspectivesMarkers(app) {
+    const pane = app?.passageText;
+    if (!pane) return;
+    if (!markersEnabled() || !manifestData) {
+        pane.querySelectorAll('.persp-marker').forEach((el) => el.remove());
+        return;
+    }
+    const { verses, wholeChapter } = contestedVerseNumbers(
+        manifestData,
+        app.state.currentBook,
+        app.state.currentChapter
+    );
+    pane.querySelectorAll('.verse[data-verse]').forEach((verseEl) => {
+        const verse = Number(verseEl.dataset.verse);
+        const contested = wholeChapter || verses.has(verse);
+        const existing = verseEl.querySelector('.persp-marker');
+        if (!contested) {
+            existing?.remove();
+            return;
+        }
+        if (existing) return;
+        const marker = document.createElement('button');
+        marker.type = 'button';
+        marker.className = 'persp-marker';
+        marker.dataset.perspVerse = String(verse);
+        marker.setAttribute(
+            'aria-label',
+            `Perspectives on ${app.state.currentBook} ${app.state.currentChapter}:${verse}`
+        );
+        marker.title = 'Perspectives';
+        marker.innerHTML = SCALES_ICON;
+        const verseNum = verseEl.querySelector('.verse-num');
+        if (verseNum) verseNum.after(marker);
+        else verseEl.prepend(marker);
+    });
+}
+
+/**
+ * Wire Perspectives into the app: preload the manifest in the
+ * background for contested detection, settings toggle and full-list
+ * button, marker taps, and marker refresh as chapters render.
+ */
+export function initPerspectives(app) {
+    loadManifest()
+        .then(() => applyPerspectivesMarkers(app))
+        .catch(() => {
+            // Offline with no cached manifest: no markers, no tray
+            // button, sheet reports the load failure if opened.
+        });
+
+    const toggle = document.getElementById('perspectivesMarkersToggle');
+    if (toggle) {
+        toggle.checked = markersEnabled();
+        toggle.addEventListener('change', () => {
+            setMarkersEnabled(toggle.checked);
+            if (toggle.checked) {
+                loadManifest()
+                    .then(() => applyPerspectivesMarkers(app))
+                    .catch(() => {});
+            } else {
+                applyPerspectivesMarkers(app);
+            }
+        });
+    }
+
+    const listButton = document.getElementById('perspectivesListButton');
+    listButton?.addEventListener('click', () => {
+        togglePerspectivesPanel(app, null, listButton, { view: 'topics' });
+    });
+
+    // Marker taps open the sheet; keep them out of verse selection.
+    document.addEventListener(
+        'pointerdown',
+        (event) => {
+            if (event.target.closest('.persp-marker')) {
+                event.stopPropagation();
+            }
+        },
+        true
+    );
+    document.addEventListener('click', (event) => {
+        const marker = event.target.closest('.persp-marker');
+        if (!marker) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const verse = Number(marker.dataset.perspVerse);
+        const verseEl = marker.closest('.verse');
+        togglePerspectivesPanel(app, null, marker, {
+            context: {
+                book: app.state.currentBook,
+                chapter: app.state.currentChapter,
+                verse,
+            },
+            verseText:
+                verseEl?.textContent?.replace(/^\s*\d+\s*/, '').trim() || '',
+        });
+    });
+
+    // Chapters re-render on navigation and swipe; refresh markers.
+    const container = document.querySelector('.passage-container');
+    if (container) {
+        let timer = null;
+        const observer = new MutationObserver(() => {
+            clearTimeout(timer);
+            timer = setTimeout(() => applyPerspectivesMarkers(app), 150);
+        });
+        observer.observe(container, { childList: true, subtree: true });
     }
 }

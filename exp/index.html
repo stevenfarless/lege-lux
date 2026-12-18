@@ -22,7 +22,7 @@
     <meta name="twitter:title" content="Lege Lux" />
     <meta name="twitter:description"
         content="A fast, offline-capable Bible reader with multiple translations, themes, font options, and cross-reference tools — built for focused reading." />
-    <meta name="build-id" content="e1a3733" />
+    <meta name="build-id" content="19424fb" />
     <!-- Synchronous theme bootstrap: must run before any CSS is applied.
 	     Stamps the color-theme class and no-color-transition onto <html>
 	     (document.documentElement - always available in <head>) before the
@@ -69,16 +69,16 @@
             if (isLight) el.classList.add("light-mode");
         })();
     </script>
-    <script src="prepaint-settings.js?v=e1a3733"></script>
+    <script src="prepaint-settings.js?v=19424fb"></script>
     <link rel="manifest" href="./site.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />
     <link rel="icon" href="./favicon.ico" />
     <!-- Preload all ES modules so the browser fetches them in parallel
-	     before the parser reaches <script type="module" src="app.js?v=e1a3733">.
+	     before the parser reaches <script type="module" src="app.js?v=19424fb">.
 	     This eliminates the sequential module-discovery waterfall. -->
-    <link rel="modulepreload" href="app.js?v=e1a3733" />
+    <link rel="modulepreload" href="app.js?v=19424fb" />
     <link rel="modulepreload" href="bible-api.js" />
     <link rel="modulepreload" href="bsb-structure.js" />
     <link rel="modulepreload" href="reading-state.js" />
@@ -114,42 +114,42 @@
             font-display: swap;
         }
     </style>
-    <link rel="preload" href="css/fonts.css?v=e1a3733" as="style" onload="
+    <link rel="preload" href="css/fonts.css?v=19424fb" as="style" onload="
                 this.onload = null;
                 this.rel = 'stylesheet';
             " />
     <noscript>
-        <link rel="stylesheet" href="css/fonts.css?v=e1a3733" />
+        <link rel="stylesheet" href="css/fonts.css?v=19424fb" />
     </noscript>
-    <link rel="stylesheet" href="css/base.css?v=e1a3733" />
-    <link rel="stylesheet" href="css/tokens.css?v=e1a3733" />
-    <link rel="stylesheet" href="css/themes.css?v=e1a3733" />
-    <link rel="stylesheet" href="css/layout.css?v=e1a3733" />
-    <link rel="stylesheet" href="css/components.css?v=e1a3733" />
-    <link rel="preload" href="css/modals.css?v=e1a3733" as="style" onload="
+    <link rel="stylesheet" href="css/base.css?v=19424fb" />
+    <link rel="stylesheet" href="css/tokens.css?v=19424fb" />
+    <link rel="stylesheet" href="css/themes.css?v=19424fb" />
+    <link rel="stylesheet" href="css/layout.css?v=19424fb" />
+    <link rel="stylesheet" href="css/components.css?v=19424fb" />
+    <link rel="preload" href="css/modals.css?v=19424fb" as="style" onload="
                 this.onload = null;
                 this.rel = 'stylesheet';
             " />
     <noscript>
-        <link rel="stylesheet" href="css/modals.css?v=e1a3733" />
+        <link rel="stylesheet" href="css/modals.css?v=19424fb" />
     </noscript>
-    <link rel="preload" href="css/interactions.css?v=e1a3733" as="style" onload="
+    <link rel="preload" href="css/interactions.css?v=19424fb" as="style" onload="
                 this.onload = null;
                 this.rel = 'stylesheet';
             " />
     <noscript>
-        <link rel="stylesheet" href="css/interactions.css?v=e1a3733" />
+        <link rel="stylesheet" href="css/interactions.css?v=19424fb" />
     </noscript>
-    <link rel="preload" href="css/utilities.css?v=e1a3733" as="style" onload="
+    <link rel="preload" href="css/utilities.css?v=19424fb" as="style" onload="
                 this.onload = null;
                 this.rel = 'stylesheet';
             " />
     <noscript>
-        <link rel="stylesheet" href="css/utilities.css?v=e1a3733" />
+        <link rel="stylesheet" href="css/utilities.css?v=19424fb" />
     </noscript>
-    <link rel="stylesheet" href="css/pericope.css?v=e1a3733" />
-    <link rel="stylesheet" href="css/perspectives.css?v=e1a3733" />
-    <link rel="stylesheet" href="css/luna-lux.css?v=e1a3733" />
+    <link rel="stylesheet" href="css/pericope.css?v=19424fb" />
+    <link rel="stylesheet" href="css/perspectives.css?v=19424fb" />
+    <link rel="stylesheet" href="css/luna-lux.css?v=19424fb" />
     <!-- Firebase App Check loads reCAPTCHA v3 through ReCaptchaV3Provider. -->
 </head>
 
@@ -158,7 +158,7 @@
         <header class="header">
             <div class="header-content">
                 <h1 class="logo">Lege Lux</h1>
-                <span id="build-info">e1a3733</span>
+                <span id="build-info">19424fb</span>
                 <div class="header-controls">
                     <button class="icon-btn" id="searchToggle" aria-label="Search" title="Search (Ctrl+K)">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -533,6 +533,14 @@
                                     <input type="checkbox" id="verseByVerseToggle" />
                                     <span>Verse-by-verse display</span>
                                 </label>
+                            </div>
+                            <div class="setting-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="perspectivesMarkersToggle" />
+                                    <span>Perspectives markers</span>
+                                </label>
+                                <small class="help-text">Perspectives presents competing views on contested passages side by side, with no verdict. Turn this on and verses covered by a Perspectives entry will display a small scales icon beside the verse number. Tap the icon to read the views on that verse.</small>
+                                <button type="button" id="perspectivesListButton" class="persp-settings-list-btn">Browse all Perspectives topics</button>
                             </div>
                             <div class="setting-item">
                                 <label for="verseSelectionGestureSelect">Verse selection gesture</label>
@@ -1052,7 +1060,7 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="app.js?v=e1a3733"></script>
+    <script type="module" src="app.js?v=19424fb"></script>
     <script>
         // Hide raw build placeholder when pipeline substitution hasn't run.
         document.addEventListener("DOMContentLoaded", function () {
