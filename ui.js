@@ -40,6 +40,7 @@ const REQUIRED_IDS = [
     "coloredVerseNumbersToggle",
     "headingsToggle",
     "verseByVerseToggle",
+    "metricalPsaltersToggle",
     "chapterArrowsToggle",
     "hideInterfaceOnScrollToggle",
     "hapticsToggle",
@@ -213,6 +214,7 @@ export function cacheElements(app) {
     );
     app.headingsToggle = document.getElementById("headingsToggle");
     app.verseByVerseToggle = document.getElementById("verseByVerseToggle");
+    app.metricalPsaltersToggle = document.getElementById("metricalPsaltersToggle");
     app.chapterArrowsToggle = document.getElementById("chapterArrowsToggle");
     app.hideInterfaceOnScrollToggle = document.getElementById(
         "hideInterfaceOnScrollToggle",

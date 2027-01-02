@@ -39,7 +39,8 @@ function writePsalmTranslation(value) {
 }
 
 function isScottishPsalterActive(app, book = app.state.currentBook) {
-  return book === "Psalm" && readPsalmTranslation() === SCOTTISH_PSALTER_ID;
+  return app.state.metricalPsaltersEnabled === true &&
+    book === "Psalm" && readPsalmTranslation() === SCOTTISH_PSALTER_ID;
 }
 
 function isValidPsalter(data) {
@@ -162,7 +163,11 @@ async function selectScottishPsalter(app, item, description, icon) {
 }
 
 async function injectPsalterOption(app) {
-  if (!app.translationList || app.state.currentBook !== "Psalm") return;
+  if (!app.translationList || app.state.currentBook !== "Psalm" || !app.state.metricalPsaltersEnabled) {
+    app.translationList?.querySelector('[data-psalm-translation="MP1650"]')?.remove();
+    app.translationList?.querySelector('[data-psalm-translation-heading="true"]')?.remove();
+    return;
+  }
   if (app.translationList.querySelector('[data-psalm-translation="MP1650"]')) {
     syncSpecialItemActiveState(app);
     return;
@@ -238,7 +243,7 @@ function installTranslationListIntegration(app) {
   app.translationList.addEventListener(
     "click",
     (event) => {
-      if (app.state.currentBook !== "Psalm") return;
+      if (app.state.currentBook !== "Psalm" || !app.state.metricalPsaltersEnabled) return;
       if (event.target.closest(".translation-modal-delete-btn")) return;
       if (event.target.closest('[data-psalm-translation="MP1650"]')) return;
 
@@ -264,6 +269,7 @@ function installPassageAdapter(app) {
     if (
       !parsed ||
       parsed.book !== "Psalm" ||
+      !app.state.metricalPsaltersEnabled ||
       readPsalmTranslation() !== SCOTTISH_PSALTER_ID
     ) {
       return fetchPassage(reference, scaffoldEvents, showHeadings);

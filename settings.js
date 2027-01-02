@@ -9,6 +9,7 @@ const DEFAULTS = {
     showVerseNumbers: true,
     coloredVerseNumbers: true,
     showHeadings: true,
+    metricalPsaltersEnabled: false,
     showFootnotes: false,
     showCrossReferences: false,
     verseByVerse: false,
@@ -202,6 +203,7 @@ export function loadLocalSettings(app) {
 
     app.state.showVerseNumbers = readBool('showVerseNumbers', DEFAULTS.showVerseNumbers);
     app.state.showHeadings = readBool('showHeadings', DEFAULTS.showHeadings);
+    app.state.metricalPsaltersEnabled = readBool('metricalPsaltersEnabled', DEFAULTS.metricalPsaltersEnabled);
     app.state.coloredVerseNumbers = readBool('coloredVerseNumbers', DEFAULTS.coloredVerseNumbers);
     app.state.showFootnotes = readBool('showFootnotes', DEFAULTS.showFootnotes);
     app.state.showCrossReferences = readBool('showCrossReferences', DEFAULTS.showCrossReferences);
@@ -295,6 +297,7 @@ export function applySettings(app) {
     if (app.chapterArrowsToggle) app.chapterArrowsToggle.checked = !!app.state.showChapterArrows;
     if (app.hideInterfaceOnScrollToggle) app.hideInterfaceOnScrollToggle.checked = !!app.state.hideInterfaceOnScroll;
     if (app.hapticsToggle) app.hapticsToggle.checked = !!app.state.hapticsEnabled;
+    if (app.metricalPsaltersToggle) app.metricalPsaltersToggle.checked = !!app.state.metricalPsaltersEnabled;
     const hapticsSetting = document.getElementById('hapticsSetting');
     if (hapticsSetting) hapticsSetting.hidden = false;
 
@@ -322,6 +325,7 @@ const TOGGLE_MAP = {
     showChapterArrows: 'chapterArrowsToggle',
     hideInterfaceOnScroll: 'hideInterfaceOnScrollToggle',
     hapticsEnabled: 'hapticsToggle',
+    metricalPsaltersEnabled: 'metricalPsaltersToggle',
 };
 
 export async function toggleSetting(app, setting) {
@@ -335,6 +339,16 @@ export async function toggleSetting(app, setting) {
         await app.database
             .ref(`users/${app.currentUser.uid}/settings/${setting}`)
             .set(el.checked);
+    }
+
+    if (setting === 'metricalPsaltersEnabled') {
+        if (!app.state.metricalPsaltersEnabled) {
+            try { localStorage.removeItem('psalmTranslation'); } catch (_) { }
+        }
+        if (app.state.currentBook === 'Psalm') {
+            await app.loadPassage(app.state.currentBook, app.state.currentChapter, false, 'settings-metricalPsalters');
+        }
+        return;
     }
 
     if (setting === 'showHeadings') {

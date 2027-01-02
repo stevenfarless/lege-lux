@@ -14,6 +14,7 @@ export function initializeState() {
     selectedVerse: null,
     fontSize: 20,
     showVerseNumbers: true,
+    metricalPsaltersEnabled: false,
     showHeadings: true,
     showFootnotes: false,
     showCrossReferences: false,

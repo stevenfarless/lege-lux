@@ -1298,3 +1298,51 @@ test("accessibility: copyright text meets WCAG AA contrast", async ({
 
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
+
+test("metrical Psalters: disabled by default and require explicit opt-in", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("psalmTranslation", "MP1650");
+    localStorage.removeItem("metricalPsaltersEnabled");
+  });
+  await page.goto("/");
+  await waitForApp(page);
+
+  expect(
+    await page.evaluate(
+      () => window._bibleApp.state.metricalPsaltersEnabled,
+    ),
+  ).toBe(false);
+
+  await page.evaluate(() =>
+    window._bibleApp.loadPassage("Psalm", 23, false, "metrical-opt-in-test"),
+  );
+  await expect(page.locator("#currentTranslation")).toHaveText("KJV");
+
+  await page.locator("#settingsBtn").click();
+  await expect(page.locator("#metricalPsaltersToggle")).not.toBeChecked();
+  await page.locator("#metricalPsaltersToggle").check();
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("metricalPsaltersEnabled")),
+    )
+    .toBe("true");
+
+  await page.locator("#closeSettingsModal").click();
+  await page.locator("#translationSelectorBtn").click();
+  await expect(page.locator('[data-psalm-translation="MP1650"]')).toBeVisible();
+
+  await page.locator("#closeTranslationModal").click();
+  await page.locator("#settingsBtn").click();
+  await page.locator("#metricalPsaltersToggle").uncheck();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("psalmTranslation")))
+    .toBeNull();
+  await expect
+    .poll(() =>
+      page.evaluate(() => window._bibleApp.state.metricalPsaltersEnabled),
+    )
+    .toBe(false);
+  await expect(page.locator("#currentTranslation")).toHaveText("KJV");
+});
