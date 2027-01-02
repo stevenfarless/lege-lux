@@ -335,21 +335,20 @@ export async function toggleSetting(app, setting) {
 
     lsSet(setting, el.checked);
 
+    if (setting === 'metricalPsaltersEnabled' && !app.state.metricalPsaltersEnabled) {
+        try { localStorage.removeItem('psalmTranslation'); } catch (_) { }
+        if (app.state.currentBook === 'Psalm') {
+            await app.loadPassage(app.state.currentBook, app.state.currentChapter, false, 'settings-metricalPsalters');
+        }
+    }
+
     if (app.canWriteRemoteState()) {
         await app.database
             .ref(`users/${app.currentUser.uid}/settings/${setting}`)
             .set(el.checked);
     }
 
-    if (setting === 'metricalPsaltersEnabled') {
-        if (!app.state.metricalPsaltersEnabled) {
-            try { localStorage.removeItem('psalmTranslation'); } catch (_) { }
-        }
-        if (app.state.currentBook === 'Psalm') {
-            await app.loadPassage(app.state.currentBook, app.state.currentChapter, false, 'settings-metricalPsalters');
-        }
-        return;
-    }
+    if (setting === 'metricalPsaltersEnabled') return;
 
     if (setting === 'showHeadings') {
         await app.loadPassage(app.state.currentBook, app.state.currentChapter, false, 'settings-showHeadings');
