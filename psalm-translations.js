@@ -392,6 +392,7 @@ function installPresentationAdapters(app) {
 }
 
 export function installPsalmTranslations(app) {
+  if (!app.state.metricalPsaltersEnabled) writePsalmTranslation(null);
   installPassageAdapter(app);
   installCacheAdapter(app);
   installPresentationAdapters(app);
