@@ -1314,6 +1314,9 @@ test("metrical Psalters: disabled by default and require explicit opt-in", async
       () => window._bibleApp.state.metricalPsaltersEnabled,
     ),
   ).toBe(false);
+  expect(
+    await page.evaluate(() => localStorage.getItem("psalmTranslation")),
+  ).toBeNull();
 
   await page.evaluate(() =>
     window._bibleApp.loadPassage("Psalm", 23, false, "metrical-opt-in-test"),
