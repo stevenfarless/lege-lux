@@ -272,6 +272,7 @@ export async function handleSignup(app) {
         await app.database.ref(`users/${user.uid}/settings`).set({
             fontSize: app.state.fontSize,
             showVerseNumbers: app.state.showVerseNumbers,
+            metricalPsaltersEnabled: app.state.metricalPsaltersEnabled,
             showHeadings: app.state.showHeadings,
             showFootnotes: app.state.showFootnotes,
             showCrossReferences: app.state.showCrossReferences,
@@ -334,6 +335,7 @@ export async function loadUserData(app, normalizeTranslation) {
 
     applySetting('fontSize', s.fontSize);
     applySetting('showVerseNumbers', s.showVerseNumbers);
+    applySetting('metricalPsaltersEnabled', s.metricalPsaltersEnabled);
     applySetting('coloredVerseNumbers', s.coloredVerseNumbers);
     applySetting('showHeadings', s.showHeadings);
     applySetting('showFootnotes', s.showFootnotes);

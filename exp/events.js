@@ -717,6 +717,9 @@ export function attachEventListeners(app) {
   app.hapticsToggle?.addEventListener("change", () =>
     app.toggleSetting("hapticsEnabled"),
   );
+  app.metricalPsaltersToggle?.addEventListener("change", () =>
+    app.toggleSetting("metricalPsaltersEnabled"),
+  );
 
   app.verseByVerseToggle?.addEventListener("input", (e) => {
     app.state.verseByVerse = e.currentTarget.checked;
